@@ -43,6 +43,13 @@ import {
 } from '@/app/api/admin/commercial/route';
 import { POST as adminPaymentRefundPost } from '@/app/api/admin/payments/refund/route';
 import { POST as cancelSubscriptionPost } from '@/app/api/payments/subscriptions/[id]/cancel/route';
+import {
+  GET as adminAnnouncementsGet,
+  POST as adminAnnouncementsPost,
+  PUT as adminAnnouncementsPut,
+  DELETE as adminAnnouncementsDelete,
+} from '@/app/api/admin/announcements/route';
+import { PATCH as adminSubscriptionsPatch } from '@/app/api/admin/subscriptions/route';
 import { POST as chatPost } from '@/app/api/chat/route';
 import { GET as paymentStatusGet } from '@/app/api/payments/status/route';
 import { POST as paymentCheckoutPost } from '@/app/api/payments/checkout/route';
@@ -224,6 +231,82 @@ describe('API Route Security & Proxy Integration Tests', () => {
       cancelCtx
     );
     expect(cancelCsrfRes.status).toBe(403);
+
+    expect((await adminAnnouncementsGet()).status).toBe(401);
+    expect(
+      (
+        await adminAnnouncementsPost(
+          new Request('http://localhost:3000/api/admin/announcements', {
+            method: 'POST',
+            headers: sameOriginHeaders,
+            body: JSON.stringify({ message: 'Promo 20% OFF' }),
+          })
+        )
+      ).status
+    ).toBe(401);
+    expect(
+      (
+        await adminAnnouncementsPost(
+          new Request('http://localhost:3000/api/admin/announcements', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              host: 'localhost:3000',
+              origin: 'https://evil-attacker.example',
+            },
+            body: JSON.stringify({ message: 'Promo 20% OFF' }),
+          })
+        )
+      ).status
+    ).toBe(403);
+    expect(
+      (
+        await adminAnnouncementsPut(
+          new Request('http://localhost:3000/api/admin/announcements', {
+            method: 'PUT',
+            headers: sameOriginHeaders,
+            body: JSON.stringify({ id: 'ann-1', isActive: false }),
+          })
+        )
+      ).status
+    ).toBe(401);
+    expect(
+      (
+        await adminAnnouncementsDelete(
+          new Request('http://localhost:3000/api/admin/announcements?id=ann-1', {
+            method: 'DELETE',
+            headers: sameOriginHeaders,
+          })
+        )
+      ).status
+    ).toBe(401);
+
+    expect(
+      (
+        await adminSubscriptionsPatch(
+          new Request('http://localhost:3000/api/admin/subscriptions', {
+            method: 'PATCH',
+            headers: sameOriginHeaders,
+            body: JSON.stringify({ id: 'sub-1', status: 'PAUSED' }),
+          })
+        )
+      ).status
+    ).toBe(401);
+    expect(
+      (
+        await adminSubscriptionsPatch(
+          new Request('http://localhost:3000/api/admin/subscriptions', {
+            method: 'PATCH',
+            headers: {
+              'Content-Type': 'application/json',
+              host: 'localhost:3000',
+              origin: 'https://evil-attacker.example',
+            },
+            body: JSON.stringify({ id: 'sub-1', status: 'PAUSED' }),
+          })
+        )
+      ).status
+    ).toBe(403);
 
     const videosGetRes = await adminVideosGet(
       new Request('http://localhost:3000/api/admin/videos?courseId=course-1')

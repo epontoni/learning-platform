@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { prisma, isDatabaseConfigured } from '@/lib/db/prisma';
 import { getCurrentUser } from '@/lib/auth/session';
 import { verifySameOrigin } from '@/lib/security/csrf';
+import { hasUserPriorSubscription } from '@/lib/payments/access';
 import {
   isMercadoPagoConfigured,
   createMercadoPagoSubscription,
@@ -104,9 +105,16 @@ export async function POST(req: Request) {
         { status: 400 }
       );
     }
+    const hasPriorSubscription = coupon.firstSubscriptionOnly
+      ? await hasUserPriorSubscription(user.id)
+      : false;
     const scopeCheck = isCouponApplicableToTarget(
-      { scope: coupon.scope, applicableCourseId: coupon.applicableCourseId },
-      { kind: 'SUBSCRIPTION', billingInterval: plan.billingInterval }
+      {
+        scope: coupon.scope,
+        applicableCourseId: coupon.applicableCourseId,
+        firstSubscriptionOnly: coupon.firstSubscriptionOnly,
+      },
+      { kind: 'SUBSCRIPTION', billingInterval: plan.billingInterval, hasPriorSubscription }
     );
     if (!scopeCheck.valid) {
       return NextResponse.json(

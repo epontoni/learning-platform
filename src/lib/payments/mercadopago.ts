@@ -491,11 +491,34 @@ export type CouponScopeType =
   | 'SUBSCRIPTION_ANNUAL';
 
 export function isCouponApplicableToTarget(
-  coupon: { scope: CouponScopeType; applicableCourseId: string | null },
+  coupon: {
+    scope: CouponScopeType;
+    applicableCourseId: string | null;
+    firstSubscriptionOnly?: boolean;
+  },
   target:
     | { kind: 'COURSE'; courseId: string }
-    | { kind: 'SUBSCRIPTION'; billingInterval: 'MONTHLY' | 'ANNUAL' }
+    | {
+        kind: 'SUBSCRIPTION';
+        billingInterval: 'MONTHLY' | 'ANNUAL';
+        hasPriorSubscription?: boolean;
+      }
 ): { valid: boolean; reason?: string } {
+  if (coupon.firstSubscriptionOnly) {
+    if (target.kind !== 'SUBSCRIPTION') {
+      return {
+        valid: false,
+        reason: 'Este cupón es exclusivo para tu primera suscripción.',
+      };
+    }
+    if (target.hasPriorSubscription) {
+      return {
+        valid: false,
+        reason: 'Este cupón es válido únicamente para tu primera suscripción.',
+      };
+    }
+  }
+
   if (coupon.scope === 'SUBSCRIPTION_MONTHLY') {
     if (target.kind !== 'SUBSCRIPTION' || target.billingInterval !== 'MONTHLY') {
       return { valid: false, reason: 'Este cupón solo aplica a la suscripción mensual.' };

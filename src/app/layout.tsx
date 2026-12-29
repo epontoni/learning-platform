@@ -4,9 +4,11 @@ import { Providers } from './providers';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { HeaderNav } from '@/components/HeaderNav';
 import { UserMenuClient } from '@/components/UserMenuClient';
+import { AnnouncementBar } from '@/components/AnnouncementBar';
 import { getCurrentUser } from '@/lib/auth/session';
 import { isDatabaseConfigured } from '@/lib/db/prisma';
 import { getUserActiveSubscriptionSummary } from '@/lib/payments/access';
+import { getActiveSiteAnnouncement } from '@/lib/announcements';
 import Link from 'next/link';
 import { Heart } from 'lucide-react';
 
@@ -21,7 +23,10 @@ export default async function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const user = await getCurrentUser();
+  const [user, activeAnnouncement] = await Promise.all([
+    getCurrentUser(),
+    getActiveSiteAnnouncement(),
+  ]);
   const activeSub =
     user && isDatabaseConfigured()
       ? await getUserActiveSubscriptionSummary(user.id)
@@ -46,6 +51,7 @@ export default async function RootLayout({
     <html lang="es" suppressHydrationWarning className="h-full antialiased">
       <body className="min-h-full flex flex-col bg-[var(--bg-primary)] text-[var(--text-primary)] transition-colors duration-300">
         <Providers>
+          {activeAnnouncement && <AnnouncementBar announcement={activeAnnouncement} />}
           <header className="sticky top-0 z-40 w-full bg-[var(--glass-bg)] border-b border-[var(--glass-border)] backdrop-blur-md">
             <div className="max-w-7xl mx-auto px-6 h-16 flex items-center justify-between gap-4">
               <div className="flex items-center space-x-8 min-w-0">

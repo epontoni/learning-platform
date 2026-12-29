@@ -5,6 +5,7 @@ import {
   extractCouponFromHistory,
   extractRefundSummary,
 } from '@/lib/payments/mercadopago';
+import { computeAnnouncementStatus } from '@/lib/announcements';
 
 export async function GET() {
   let actor;
@@ -42,6 +43,7 @@ export async function GET() {
     plans,
     coupons,
     users,
+    announcementsList,
     syncLogs,
     tutorConfig,
   ] = await Promise.all([
@@ -122,7 +124,7 @@ export async function GET() {
     isAdmin
       ? prisma.payment.findMany({
           orderBy: { createdAt: 'desc' },
-          take: 50,
+          take: 200,
           include: {
             user: { select: { email: true, firstName: true, lastName: true } },
             course: { select: { title: true, slug: true } },
@@ -139,7 +141,7 @@ export async function GET() {
     isAdmin
       ? prisma.subscription.findMany({
           orderBy: { createdAt: 'desc' },
-          take: 100,
+          take: 200,
           include: {
             user: { select: { firstName: true, lastName: true, email: true } },
             plan: { select: { name: true, billingInterval: true, priceCents: true } },
@@ -169,7 +171,7 @@ export async function GET() {
     isAdmin
       ? prisma.user.findMany({
           orderBy: { createdAt: 'desc' },
-          take: 100,
+          take: 250,
           select: {
             id: true,
             firstName: true,
@@ -180,6 +182,12 @@ export async function GET() {
             createdAt: true,
             lastActivityAt: true,
           },
+        })
+      : Promise.resolve([]),
+    isAdmin
+      ? prisma.siteAnnouncement.findMany({
+          orderBy: [{ priority: 'desc' }, { createdAt: 'desc' }],
+          take: 50,
         })
       : Promise.resolve([]),
     prisma.contentSyncLog.findMany({ orderBy: { createdAt: 'desc' }, take: 10 }),
@@ -238,6 +246,8 @@ export async function GET() {
         const { couponCode } = extractCouponFromHistory(s.history);
         return {
           id: s.id,
+          planId: s.planId,
+          hasMpPreapproval: Boolean(s.mpPreapprovalId),
           userName: `${s.user.firstName} ${s.user.lastName}`.trim(),
           userEmail: s.user.email,
           planName: s.plan.name,
@@ -461,8 +471,42 @@ export async function GET() {
     payments: formattedPayments,
     subscriptions: formattedSubscriptions,
     plans,
-    coupons,
+    coupons: isAdmin
+      ? (() => {
+          const nowMs = Date.now();
+          return coupons.map((cp) => {
+            const validityStatus: 'ACTIVE_NOW' | 'SCHEDULED' | 'EXPIRED' | 'PAUSED' = !cp.isActive
+              ? 'PAUSED'
+              : cp.validFrom && cp.validFrom.getTime() > nowMs
+                ? 'SCHEDULED'
+                : cp.validUntil && cp.validUntil.getTime() < nowMs
+                  ? 'EXPIRED'
+                  : 'ACTIVE_NOW';
+            return {
+              ...cp,
+              validityStatus,
+            };
+          });
+        })()
+      : [],
     users,
+    announcements: isAdmin
+      ? announcementsList.map((a) => ({
+          id: a.id,
+          message: a.message,
+          badgeText: a.badgeText,
+          couponCode: a.couponCode,
+          ctaLabel: a.ctaLabel,
+          ctaUrl: a.ctaUrl,
+          variant: a.variant,
+          isActive: a.isActive,
+          startsAt: a.startsAt,
+          endsAt: a.endsAt,
+          priority: a.priority,
+          updatedAt: a.updatedAt,
+          computedStatus: computeAnnouncementStatus(a),
+        }))
+      : [],
     syncLogs,
     tutorConfig,
   });

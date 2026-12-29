@@ -101,7 +101,11 @@ export async function POST(req: Request) {
         return NextResponse.json({ error: 'El cupón ingresado no es válido o expiró.' }, { status: 400 });
       }
       const scopeCheck = isCouponApplicableToTarget(
-        { scope: coupon.scope, applicableCourseId: coupon.applicableCourseId },
+        {
+          scope: coupon.scope,
+          applicableCourseId: coupon.applicableCourseId,
+          firstSubscriptionOnly: coupon.firstSubscriptionOnly,
+        },
         { kind: 'COURSE', courseId: course.id }
       );
       if (!scopeCheck.valid) {

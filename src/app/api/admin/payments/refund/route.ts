@@ -11,6 +11,7 @@ import {
   extractRefundSummary,
   refundMercadoPagoOrder,
   refundMercadoPagoPayment,
+  cancelMercadoPagoPreapproval,
   type PaymentRefundRecord,
 } from '@/lib/payments/mercadopago';
 
@@ -80,6 +81,15 @@ export async function POST(req: Request) {
     include: {
       user: { select: { email: true } },
       course: { select: { title: true } },
+      subscription: {
+        select: {
+          id: true,
+          status: true,
+          mpPreapprovalId: true,
+          cancelledAt: true,
+          history: true,
+        },
+      },
     },
   });
 
@@ -189,10 +199,46 @@ export async function POST(req: Request) {
   const newTotalRefundedCents = refundedCents + targetRefundCents;
   const fullyRefunded = newTotalRefundedCents >= payment.amountCents;
 
+  // Locate linked subscription (explicit FK or fallback for legacy subscription payments)
+  const linkedSub =
+    payment.subscription ??
+    (payment.productType === 'SUBSCRIPTION_PAYMENT'
+      ? await prisma.subscription.findFirst({
+          where: {
+            userId: payment.userId,
+            status: { in: ['AUTHORIZED', 'PAUSED', 'PENDING', 'CANCELLED'] },
+          },
+          orderBy: { createdAt: 'desc' },
+          select: {
+            id: true,
+            status: true,
+            mpPreapprovalId: true,
+            cancelledAt: true,
+            history: true,
+          },
+        })
+      : null);
+
+  let subscriptionCancelled = false;
+  if (
+    fullyRefunded &&
+    linkedSub?.mpPreapprovalId &&
+    linkedSub.status !== 'CANCELLED' &&
+    linkedSub.status !== 'EXPIRED'
+  ) {
+    try {
+      await cancelMercadoPagoPreapproval(linkedSub.mpPreapprovalId);
+    } catch (mpSubErr) {
+      // Do not fail the refund response if MP already cancelled the preapproval
+      console.warn('[api/admin/payments/refund] Preapproval cancel warning:', mpSubErr);
+    }
+  }
+
+  const now = new Date();
   const newEntry: PaymentRefundRecord = {
     id: idempotencyKey,
     amountCents: targetRefundCents,
-    at: new Date().toISOString(),
+    at: now.toISOString(),
     actorId: actor.id,
     mode: fullyRefunded ? 'FULL' : 'PARTIAL',
     ...(reason ? { reason } : {}),
@@ -223,6 +269,55 @@ export async function POST(req: Request) {
         data: { status: 'REVOKED' },
       });
     }
+
+    if (linkedSub) {
+      const subHistory = Array.isArray(linkedSub.history) ? [...linkedSub.history] : [];
+      if (fullyRefunded) {
+        subHistory.push({
+          at: now.toISOString(),
+          from: linkedSub.status,
+          to: 'CANCELLED',
+          reason: 'payment_refunded',
+          paymentId: payment.id,
+          amountCents: targetRefundCents,
+        });
+        await tx.subscription.update({
+          where: { id: linkedSub.id },
+          data: {
+            status: 'CANCELLED',
+            cancelledAt: linkedSub.cancelledAt ?? now,
+            cancelAtPeriodEnd: false,
+            currentPeriodEnd: now,
+            history: subHistory as Prisma.InputJsonValue,
+          },
+        });
+        await tx.enrollment.updateMany({
+          where: {
+            userId: payment.userId,
+            accessType: 'SUBSCRIPTION',
+            status: 'ACTIVE',
+          },
+          data: {
+            status: 'EXPIRED',
+            expiresAt: now,
+          },
+        });
+        subscriptionCancelled = true;
+      } else {
+        subHistory.push({
+          at: now.toISOString(),
+          action: 'partial_refund',
+          paymentId: payment.id,
+          amountCents: targetRefundCents,
+        });
+        await tx.subscription.update({
+          where: { id: linkedSub.id },
+          data: {
+            history: subHistory as Prisma.InputJsonValue,
+          },
+        });
+      }
+    }
   });
 
   await logAuditEvent({
@@ -235,6 +330,8 @@ export async function POST(req: Request) {
       targetRefundCents,
       newTotalRefundedCents,
       fullyRefunded,
+      subscriptionCancelled,
+      subscriptionId: linkedSub?.id || null,
       providerRefundId,
       reason: reason || null,
       userEmail: payment.user.email,
@@ -249,5 +346,6 @@ export async function POST(req: Request) {
     totalRefundedCents: newTotalRefundedCents,
     remainingCents: Math.max(0, payment.amountCents - newTotalRefundedCents),
     fullyRefunded,
+    subscriptionCancelled,
   });
 }

@@ -26,8 +26,14 @@ import {
   X,
   Save,
   RotateCcw,
+  Megaphone,
+  Search,
 } from 'lucide-react';
 import { CourseStructureManager } from '@/components/admin/CourseStructureManager';
+import {
+  AnnouncementsManager,
+  type AdminAnnouncementItem,
+} from '@/components/admin/AnnouncementsManager';
 import { PasswordInput } from '@/components/ui/PasswordInput';
 
 interface AdminCategoryItem {
@@ -158,6 +164,8 @@ interface AdminOverviewData {
   }>;
   subscriptions?: Array<{
     id: string;
+    planId: string;
+    hasMpPreapproval: boolean;
     userName: string;
     userEmail: string;
     planName: string;
@@ -176,11 +184,15 @@ interface AdminOverviewData {
     code: string;
     description?: string;
     scope: 'ALL' | 'COURSE' | 'SUBSCRIPTION_MONTHLY' | 'SUBSCRIPTION_ANNUAL';
+    firstSubscriptionOnly: boolean;
     applicableCourseId: string | null;
     discountType: 'PERCENTAGE' | 'FIXED_AMOUNT';
     discountValue: number;
     maxRedemptions: number | null;
     redemptionsCount: number;
+    validFrom: string | null;
+    validUntil: string | null;
+    validityStatus?: 'ACTIVE_NOW' | 'SCHEDULED' | 'EXPIRED' | 'PAUSED';
     isActive: boolean;
   }>;
   users: Array<{
@@ -191,6 +203,7 @@ interface AdminOverviewData {
     role: string;
     status: string;
   }>;
+  announcements?: AdminAnnouncementItem[];
   tutorConfig: {
     model: string;
     assistanceLevel: number;
@@ -202,7 +215,7 @@ interface AdminOverviewData {
 
 export function AdminDashboardClient({ role }: { role: 'ADMIN' | 'TEACHER' }) {
   const [tab, setTab] = React.useState<
-    'academic' | 'students' | 'feedback' | 'commercial' | 'users' | 'ai'
+    'academic' | 'students' | 'feedback' | 'commercial' | 'announcements' | 'users' | 'ai'
   >('academic');
   const [data, setData] = React.useState<AdminOverviewData | null>(null);
   const [loading, setLoading] = React.useState(true);
@@ -226,9 +239,32 @@ export function AdminDashboardClient({ role }: { role: 'ADMIN' | 'TEACHER' }) {
   const [cPriceARS, setCPriceARS] = React.useState(0);
   const [managingCourseId, setManagingCourseId] = React.useState<string | null>(null);
 
+  // Course filters
+  const [courseSearch, setCourseSearch] = React.useState('');
+  const [courseStatusFilter, setCourseStatusFilter] = React.useState('ALL');
+  const [courseAccessFilter, setCourseAccessFilter] = React.useState('ALL');
+
   // Student & feedback filters
   const [studentSearch, setStudentSearch] = React.useState('');
+  const [studentAccessFilter, setStudentAccessFilter] = React.useState('ALL');
   const [courseFilter, setCourseFilter] = React.useState('ALL');
+  const [feedbackSearch, setFeedbackSearch] = React.useState('');
+
+  // Commercial filters
+  const [couponSearch, setCouponSearch] = React.useState('');
+  const [couponScopeFilter, setCouponScopeFilter] = React.useState('ALL');
+  const [couponStatusFilter, setCouponStatusFilter] = React.useState('ALL');
+  const [subscriptionSearch, setSubscriptionSearch] = React.useState('');
+  const [subscriptionStatusFilter, setSubscriptionStatusFilter] = React.useState('ALL');
+  const [subscriptionCouponFilter, setSubscriptionCouponFilter] = React.useState('ALL');
+  const [paymentSearch, setPaymentSearch] = React.useState('');
+  const [paymentStatusFilter, setPaymentStatusFilter] = React.useState('ALL');
+  const [paymentCouponFilter, setPaymentCouponFilter] = React.useState('ALL');
+
+  // Users filters
+  const [userSearch, setUserSearch] = React.useState('');
+  const [userRoleFilter, setUserRoleFilter] = React.useState('ALL');
+  const [userStatusFilter, setUserStatusFilter] = React.useState('ALL');
 
   // Commercial state
   const [newCouponCode, setNewCouponCode] = React.useState('');
@@ -236,18 +272,24 @@ export function AdminDashboardClient({ role }: { role: 'ADMIN' | 'TEACHER' }) {
   const [newCouponScope, setNewCouponScope] = React.useState<
     'ALL' | 'COURSE' | 'SUBSCRIPTION_MONTHLY' | 'SUBSCRIPTION_ANNUAL'
   >('ALL');
+  const [newCouponFirstSubOnly, setNewCouponFirstSubOnly] = React.useState(false);
   const [newCouponCourseId, setNewCouponCourseId] = React.useState('');
   const [newCouponPct, setNewCouponPct] = React.useState(15);
   const [newCouponMaxUses, setNewCouponMaxUses] = React.useState('');
+  const [newCouponValidFrom, setNewCouponValidFrom] = React.useState('');
+  const [newCouponValidUntil, setNewCouponValidUntil] = React.useState('');
   const [editingCouponId, setEditingCouponId] = React.useState<string | null>(null);
   const [editCouponCode, setEditCouponCode] = React.useState('');
   const [editCouponDescription, setEditCouponDescription] = React.useState('');
   const [editCouponScope, setEditCouponScope] = React.useState<
     'ALL' | 'COURSE' | 'SUBSCRIPTION_MONTHLY' | 'SUBSCRIPTION_ANNUAL'
   >('ALL');
+  const [editCouponFirstSubOnly, setEditCouponFirstSubOnly] = React.useState(false);
   const [editCouponCourseId, setEditCouponCourseId] = React.useState('');
   const [editCouponValue, setEditCouponValue] = React.useState(15);
   const [editCouponMaxUses, setEditCouponMaxUses] = React.useState('');
+  const [editCouponValidFrom, setEditCouponValidFrom] = React.useState('');
+  const [editCouponValidUntil, setEditCouponValidUntil] = React.useState('');
   const [editCouponActive, setEditCouponActive] = React.useState(true);
   const [savingPlanId, setSavingPlanId] = React.useState<string | null>(null);
   const [refundTargetPaymentId, setRefundTargetPaymentId] = React.useState<string | null>(null);
@@ -255,6 +297,14 @@ export function AdminDashboardClient({ role }: { role: 'ADMIN' | 'TEACHER' }) {
   const [refundAmountARS, setRefundAmountARS] = React.useState('');
   const [refundReason, setRefundReason] = React.useState('');
   const [refundingPaymentId, setRefundingPaymentId] = React.useState<string | null>(null);
+  const [editingSubId, setEditingSubId] = React.useState<string | null>(null);
+  const [editSubPlanId, setEditSubPlanId] = React.useState('');
+  const [editSubStatus, setEditSubStatus] = React.useState('AUTHORIZED');
+  const [editSubStart, setEditSubStart] = React.useState('');
+  const [editSubEnd, setEditSubEnd] = React.useState('');
+  const [editSubNote, setEditSubNote] = React.useState('');
+  const [editSubCancelMp, setEditSubCancelMp] = React.useState(true);
+  const [savingSubId, setSavingSubId] = React.useState<string | null>(null);
 
   // Create user state
   const [newUserFirstName, setNewUserFirstName] = React.useState('');
@@ -636,6 +686,23 @@ export function AdminDashboardClient({ role }: { role: 'ADMIN' | 'TEACHER' }) {
     }
   };
 
+  const toLocalDatetimeInput = (iso: string | null | undefined): string => {
+    if (!iso) return '';
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return '';
+    const pad = (n: number) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(
+      d.getHours()
+    )}:${pad(d.getMinutes())}`;
+  };
+
+  const fromLocalDatetimeInput = (val: string): string | null => {
+    if (!val.trim()) return null;
+    const d = new Date(val);
+    if (Number.isNaN(d.getTime())) return null;
+    return d.toISOString();
+  };
+
   const handleCreateCoupon = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newCouponCode.trim()) return;
@@ -649,11 +716,14 @@ export function AdminDashboardClient({ role }: { role: 'ADMIN' | 'TEACHER' }) {
         code: newCouponCode.trim().toUpperCase(),
         description: newCouponDescription.trim(),
         scope: newCouponScope,
+        firstSubscriptionOnly: newCouponScope === 'COURSE' ? false : newCouponFirstSubOnly,
         applicableCourseId:
           newCouponScope === 'COURSE' && newCouponCourseId ? newCouponCourseId : null,
         discountType: 'PERCENTAGE',
         discountValue: Number(newCouponPct),
         maxRedemptions: maxUsesNum && maxUsesNum >= 1 ? Math.floor(maxUsesNum) : null,
+        validFrom: fromLocalDatetimeInput(newCouponValidFrom),
+        validUntil: fromLocalDatetimeInput(newCouponValidUntil),
       }),
     });
     const json = await res.json();
@@ -661,8 +731,11 @@ export function AdminDashboardClient({ role }: { role: 'ADMIN' | 'TEACHER' }) {
       setNewCouponCode('');
       setNewCouponDescription('');
       setNewCouponScope('ALL');
+      setNewCouponFirstSubOnly(false);
       setNewCouponCourseId('');
       setNewCouponMaxUses('');
+      setNewCouponValidFrom('');
+      setNewCouponValidUntil('');
       setNewCouponPct(15);
       setNotice('Cupón creado correctamente.');
       await load();
@@ -676,9 +749,12 @@ export function AdminDashboardClient({ role }: { role: 'ADMIN' | 'TEACHER' }) {
     setEditCouponCode(cp.code);
     setEditCouponDescription(cp.description || '');
     setEditCouponScope(cp.scope || 'ALL');
+    setEditCouponFirstSubOnly(Boolean(cp.firstSubscriptionOnly));
     setEditCouponCourseId(cp.applicableCourseId || '');
     setEditCouponValue(cp.discountValue);
     setEditCouponMaxUses(cp.maxRedemptions !== null ? String(cp.maxRedemptions) : '');
+    setEditCouponValidFrom(toLocalDatetimeInput(cp.validFrom));
+    setEditCouponValidUntil(toLocalDatetimeInput(cp.validUntil));
     setEditCouponActive(cp.isActive);
     setError(null);
     setNotice(null);
@@ -696,10 +772,13 @@ export function AdminDashboardClient({ role }: { role: 'ADMIN' | 'TEACHER' }) {
         code: editCouponCode.trim().toUpperCase(),
         description: editCouponDescription.trim(),
         scope: editCouponScope,
+        firstSubscriptionOnly: editCouponScope === 'COURSE' ? false : editCouponFirstSubOnly,
         applicableCourseId:
           editCouponScope === 'COURSE' && editCouponCourseId ? editCouponCourseId : null,
         discountValue: Number(editCouponValue),
         maxRedemptions: maxUsesNum && maxUsesNum >= 1 ? Math.floor(maxUsesNum) : null,
+        validFrom: fromLocalDatetimeInput(editCouponValidFrom),
+        validUntil: fromLocalDatetimeInput(editCouponValidUntil),
         isActive: editCouponActive,
       }),
     });
@@ -776,6 +855,62 @@ export function AdminDashboardClient({ role }: { role: 'ADMIN' | 'TEACHER' }) {
     setRefundReason('');
   };
 
+  const toDateInputValue = (iso: string | null): string => {
+    if (!iso) return '';
+    return /^\d{4}-\d{2}-\d{2}/.test(iso) ? iso.slice(0, 10) : '';
+  };
+
+  const startEditSubscription = (
+    sub: NonNullable<AdminOverviewData['subscriptions']>[number]
+  ) => {
+    setEditingSubId(sub.id);
+    setEditSubPlanId(sub.planId);
+    setEditSubStatus(sub.status);
+    setEditSubStart(toDateInputValue(sub.currentPeriodStart));
+    setEditSubEnd(toDateInputValue(sub.currentPeriodEnd));
+    setEditSubNote('');
+    setEditSubCancelMp(true);
+    setError(null);
+    setNotice(null);
+  };
+
+  const handleSaveSubscription = async (subId: string) => {
+    setError(null);
+    setNotice(null);
+    setSavingSubId(subId);
+    try {
+      const res = await fetch('/api/admin/subscriptions', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          id: subId,
+          planId: editSubPlanId,
+          status: editSubStatus,
+          currentPeriodStart: editSubStart || null,
+          currentPeriodEnd: editSubEnd || null,
+          cancelInMercadoPago: editSubStatus === 'CANCELLED' ? editSubCancelMp : false,
+          ...(editSubNote.trim() ? { note: editSubNote.trim() } : {}),
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        setError(json.error || 'No se pudo actualizar la suscripción.');
+      } else {
+        setEditingSubId(null);
+        setNotice(
+          json.mpCancelWarning
+            ? `Suscripción actualizada. Aviso: ${json.mpCancelWarning}`
+            : 'Suscripción actualizada correctamente.'
+        );
+        await load();
+      }
+    } catch {
+      setError('Error de conexión al actualizar la suscripción.');
+    } finally {
+      setSavingSubId(null);
+    }
+  };
+
   const handleSubmitRefund = async (payment: AdminOverviewData['payments'][number]) => {
     const remaining =
       payment.remainingCents ?? Math.max(0, payment.amountCents - (payment.refundedCents ?? 0));
@@ -797,8 +932,12 @@ export function AdminDashboardClient({ role }: { role: 'ADMIN' | 'TEACHER' }) {
 
     const willBeFull = amountCents >= remaining;
     const confirmMsg = willBeFull
-      ? `¿Confirmar reembolso TOTAL por ${formatARS(amountCents)} para ${payment.user.email}?${payment.course ? ' Esto revocará su acceso al curso comprado.' : ''}`
-      : `¿Confirmar reembolso PARCIAL por ${formatARS(amountCents)} para ${payment.user.email}? El acceso al curso se mantendrá activo.`;
+      ? `¿Confirmar reembolso TOTAL por ${formatARS(amountCents)} para ${payment.user.email}?${
+          payment.course
+            ? ' Esto revocará su acceso al curso comprado.'
+            : ' Esto cancelará la suscripción en Mercado Pago y revocará inmediatamente el acceso.'
+        }`
+      : `¿Confirmar reembolso PARCIAL por ${formatARS(amountCents)} para ${payment.user.email}? El acceso se mantendrá activo.`;
     if (!window.confirm(confirmMsg)) {
       return;
     }
@@ -823,7 +962,9 @@ export function AdminDashboardClient({ role }: { role: 'ADMIN' | 'TEACHER' }) {
       } else {
         setNotice(
           json.fullyRefunded
-            ? `Reembolso total aplicado (${formatARS(json.refundedCents)}).`
+            ? json.subscriptionCancelled
+              ? `Reembolso total aplicado (${formatARS(json.refundedCents)}). La suscripción fue cancelada y su acceso revocado.`
+              : `Reembolso total aplicado (${formatARS(json.refundedCents)}).`
             : `Reembolso parcial aplicado (${formatARS(json.refundedCents)}). Saldo restante: ${formatARS(json.remainingCents)}.`
         );
         setRefundTargetPaymentId(null);
@@ -846,17 +987,113 @@ export function AdminDashboardClient({ role }: { role: 'ADMIN' | 'TEACHER' }) {
     );
   }
 
+  const filteredCourses = (data?.courses || []).filter((c) => {
+    const matchesStatus = courseStatusFilter === 'ALL' || c.status === courseStatusFilter;
+    const matchesAccess = courseAccessFilter === 'ALL' || c.accessMode === courseAccessFilter;
+    const q = courseSearch.trim().toLowerCase();
+    const cats = c.categories?.map((cat) => cat.name).join(' ') || c.category;
+    const authors = c.authors?.map((a) => `${a.name} ${a.email}`).join(' ') || '';
+    const matchesQuery =
+      !q ||
+      c.title.toLowerCase().includes(q) ||
+      c.slug.toLowerCase().includes(q) ||
+      cats.toLowerCase().includes(q) ||
+      authors.toLowerCase().includes(q);
+    return matchesStatus && matchesAccess && matchesQuery;
+  });
+
   const filteredStudents = (data?.enrolledStudents || []).filter((s) => {
     const matchesCourse = courseFilter === 'ALL' || s.courseId === courseFilter;
+    const matchesAccess = studentAccessFilter === 'ALL' || s.accessType === studentAccessFilter;
     const q = studentSearch.trim().toLowerCase();
     const matchesQuery =
-      !q || s.userName.toLowerCase().includes(q) || s.userEmail.toLowerCase().includes(q);
+      !q ||
+      s.userName.toLowerCase().includes(q) ||
+      s.userEmail.toLowerCase().includes(q) ||
+      s.courseTitle.toLowerCase().includes(q);
+    return matchesCourse && matchesAccess && matchesQuery;
+  });
+
+  const filteredFeedback = (data?.lessonFeedback || []).filter((f) => {
+    const matchesCourse = courseFilter === 'ALL' || f.courseId === courseFilter;
+    const q = feedbackSearch.trim().toLowerCase();
+    const matchesQuery =
+      !q ||
+      f.lessonTitle.toLowerCase().includes(q) ||
+      f.unitTitle.toLowerCase().includes(q) ||
+      f.courseTitle.toLowerCase().includes(q);
     return matchesCourse && matchesQuery;
   });
 
-  const filteredFeedback = (data?.lessonFeedback || []).filter(
-    (f) => courseFilter === 'ALL' || f.courseId === courseFilter
-  );
+  const filteredCoupons = (data?.coupons || []).filter((cp) => {
+    const matchesScope =
+      couponScopeFilter === 'ALL' ||
+      (couponScopeFilter === 'ALL_SCOPE' ? cp.scope === 'ALL' : cp.scope === couponScopeFilter);
+    const matchesStatus =
+      couponStatusFilter === 'ALL' ||
+      (couponStatusFilter === 'ACTIVE'
+        ? (cp.validityStatus ?? (cp.isActive ? 'ACTIVE_NOW' : 'PAUSED')) === 'ACTIVE_NOW'
+        : couponStatusFilter === 'SCHEDULED'
+          ? cp.validityStatus === 'SCHEDULED'
+          : couponStatusFilter === 'EXPIRED'
+            ? cp.validityStatus === 'EXPIRED'
+            : !cp.isActive);
+    const q = couponSearch.trim().toLowerCase();
+    const matchesQuery =
+      !q ||
+      cp.code.toLowerCase().includes(q) ||
+      (cp.description || '').toLowerCase().includes(q);
+    return matchesScope && matchesStatus && matchesQuery;
+  });
+
+  const filteredSubscriptions = (data?.subscriptions || []).filter((sub) => {
+    const matchesStatus =
+      subscriptionStatusFilter === 'ALL' || sub.status === subscriptionStatusFilter;
+    const matchesCoupon =
+      subscriptionCouponFilter === 'ALL' ||
+      (subscriptionCouponFilter === 'WITH_COUPON'
+        ? Boolean(sub.couponCode)
+        : !sub.couponCode);
+    const q = subscriptionSearch.trim().toLowerCase();
+    const matchesQuery =
+      !q ||
+      sub.userName.toLowerCase().includes(q) ||
+      sub.userEmail.toLowerCase().includes(q) ||
+      sub.planName.toLowerCase().includes(q) ||
+      (sub.couponCode || '').toLowerCase().includes(q);
+    return matchesStatus && matchesCoupon && matchesQuery;
+  });
+
+  const filteredPayments = (data?.payments || []).filter((p) => {
+    const matchesStatus =
+      paymentStatusFilter === 'ALL' ||
+      (paymentStatusFilter === 'PARTIALLY_REFUNDED'
+        ? p.status === 'APPROVED' && p.statusDetail === 'partially_refunded'
+        : p.status === paymentStatusFilter);
+    const matchesCoupon =
+      paymentCouponFilter === 'ALL' ||
+      (paymentCouponFilter === 'WITH_COUPON' ? Boolean(p.coupon) : !p.coupon);
+    const q = paymentSearch.trim().toLowerCase();
+    const concept =
+      p.course?.title || p.subscriptionPlan?.name || 'Suscripción';
+    const matchesQuery =
+      !q ||
+      p.user.email.toLowerCase().includes(q) ||
+      concept.toLowerCase().includes(q) ||
+      (p.coupon?.code || '').toLowerCase().includes(q) ||
+      (p.mpPaymentId || '').toLowerCase().includes(q);
+    return matchesStatus && matchesCoupon && matchesQuery;
+  });
+
+  const filteredUsers = (data?.users || []).filter((u) => {
+    const matchesRole = userRoleFilter === 'ALL' || u.role === userRoleFilter;
+    const matchesStatus = userStatusFilter === 'ALL' || u.status === userStatusFilter;
+    const q = userSearch.trim().toLowerCase();
+    const fullName = `${u.firstName} ${u.lastName}`.trim().toLowerCase();
+    const matchesQuery =
+      !q || fullName.includes(q) || u.email.toLowerCase().includes(q);
+    return matchesRole && matchesStatus && matchesQuery;
+  });
 
   return (
     <div className="space-y-8">
@@ -933,6 +1170,7 @@ export function AdminDashboardClient({ role }: { role: 'ADMIN' | 'TEACHER' }) {
               ...(role === 'ADMIN'
                 ? [
                     { id: 'commercial' as const, label: 'Comercial & Planes', Icon: DollarSign },
+                    { id: 'announcements' as const, label: 'Anuncios & Banners', Icon: Megaphone },
                     { id: 'users' as const, label: 'Usuarios & RBAC', Icon: Users },
                   ]
                 : []),
@@ -1163,6 +1401,57 @@ export function AdminDashboardClient({ role }: { role: 'ADMIN' | 'TEACHER' }) {
                 />
               )}
 
+              <div className="flex flex-wrap gap-2.5 items-center justify-between">
+                <div className="flex flex-wrap gap-2 items-center flex-1 min-w-[240px]">
+                  <div className="relative flex-1 min-w-[200px] max-w-sm">
+                    <Search className="h-3.5 w-3.5 text-[var(--text-muted)] absolute left-3 top-2.5" />
+                    <input
+                      placeholder="Buscar curso, slug, categoría o autor..."
+                      value={courseSearch}
+                      onChange={(e) => setCourseSearch(e.target.value)}
+                      className="w-full pl-8 pr-3 py-2 rounded-xl border border-[var(--glass-border)] bg-[var(--bg-secondary)] text-xs"
+                    />
+                  </div>
+                  <select
+                    value={courseStatusFilter}
+                    onChange={(e) => setCourseStatusFilter(e.target.value)}
+                    className="px-3 py-2 rounded-xl border border-[var(--glass-border)] bg-[var(--bg-secondary)] text-xs"
+                  >
+                    <option value="ALL">Todos los estados</option>
+                    <option value="PUBLISHED">PUBLISHED</option>
+                    <option value="DRAFT">DRAFT</option>
+                    <option value="ARCHIVED">ARCHIVED</option>
+                  </select>
+                  <select
+                    value={courseAccessFilter}
+                    onChange={(e) => setCourseAccessFilter(e.target.value)}
+                    className="px-3 py-2 rounded-xl border border-[var(--glass-border)] bg-[var(--bg-secondary)] text-xs"
+                  >
+                    <option value="ALL">Todas las modalidades</option>
+                    <option value="FREE">FREE</option>
+                    <option value="ONE_TIME">ONE_TIME</option>
+                    <option value="SUBSCRIPTION">SUBSCRIPTION</option>
+                    <option value="FREE_OR_SUBSCRIPTION">FREE_OR_SUBSCRIPTION</option>
+                  </select>
+                  {(courseSearch || courseStatusFilter !== 'ALL' || courseAccessFilter !== 'ALL') && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCourseSearch('');
+                        setCourseStatusFilter('ALL');
+                        setCourseAccessFilter('ALL');
+                      }}
+                      className="text-[11px] font-bold text-[var(--accent)] hover:underline px-2"
+                    >
+                      Limpiar
+                    </button>
+                  )}
+                </div>
+                <span className="text-[11px] text-[var(--text-muted)] font-semibold">
+                  Mostrando {filteredCourses.length} de {data.courses.length}
+                </span>
+              </div>
+
               <div className="bg-[var(--bg-secondary)] border border-[var(--glass-border)] rounded-2xl overflow-x-auto">
                 <table className="w-full text-left text-xs">
                   <thead className="bg-[var(--bg-primary)] text-[var(--text-muted)] uppercase text-[10px]">
@@ -1176,14 +1465,16 @@ export function AdminDashboardClient({ role }: { role: 'ADMIN' | 'TEACHER' }) {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[var(--glass-border)]">
-                    {data.courses.length === 0 ? (
+                    {filteredCourses.length === 0 ? (
                       <tr>
                         <td colSpan={6} className="p-6 text-center text-xs text-[var(--text-muted)]">
-                          No tenés cursos asignados como autor o colaborador todavía. Creá un nuevo curso o pedile a un autor/administrador que te agregue como coautor.
+                          {data.courses.length === 0
+                            ? 'No tenés cursos asignados como autor o colaborador todavía. Creá un nuevo curso o pedile a un autor/administrador que te agregue como coautor.'
+                            : 'No hay cursos que coincidan con los filtros seleccionados.'}
                         </td>
                       </tr>
                     ) : (
-                      data.courses.map((c) => (
+                      filteredCourses.map((c) => (
                         <tr key={c.id}>
                           <td className="p-3">
                             <div className="font-bold text-[var(--text-primary)]">
@@ -1286,25 +1577,57 @@ export function AdminDashboardClient({ role }: { role: 'ADMIN' | 'TEACHER' }) {
           {/* Enrolled Students Tab */}
           {tab === 'students' && (
             <div className="space-y-4">
-              <div className="flex flex-wrap gap-3 items-center">
-                <input
-                  placeholder="Buscar por nombre o email..."
-                  value={studentSearch}
-                  onChange={(e) => setStudentSearch(e.target.value)}
-                  className="px-3 py-2 rounded-xl border border-[var(--glass-border)] bg-[var(--bg-secondary)] text-xs min-w-[240px]"
-                />
-                <select
-                  value={courseFilter}
-                  onChange={(e) => setCourseFilter(e.target.value)}
-                  className="px-3 py-2 rounded-xl border border-[var(--glass-border)] bg-[var(--bg-secondary)] text-xs"
-                >
-                  <option value="ALL">Todos los cursos</option>
-                  {data.courses.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.title}
-                    </option>
-                  ))}
-                </select>
+              <div className="flex flex-wrap gap-2.5 items-center justify-between">
+                <div className="flex flex-wrap gap-2 items-center flex-1 min-w-[240px]">
+                  <div className="relative flex-1 min-w-[200px] max-w-sm">
+                    <Search className="h-3.5 w-3.5 text-[var(--text-muted)] absolute left-3 top-2.5" />
+                    <input
+                      placeholder="Buscar por nombre, email o curso..."
+                      value={studentSearch}
+                      onChange={(e) => setStudentSearch(e.target.value)}
+                      className="w-full pl-8 pr-3 py-2 rounded-xl border border-[var(--glass-border)] bg-[var(--bg-secondary)] text-xs"
+                    />
+                  </div>
+                  <select
+                    value={courseFilter}
+                    onChange={(e) => setCourseFilter(e.target.value)}
+                    className="px-3 py-2 rounded-xl border border-[var(--glass-border)] bg-[var(--bg-secondary)] text-xs"
+                  >
+                    <option value="ALL">Todos los cursos</option>
+                    {data.courses.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.title}
+                      </option>
+                    ))}
+                  </select>
+                  <select
+                    value={studentAccessFilter}
+                    onChange={(e) => setStudentAccessFilter(e.target.value)}
+                    className="px-3 py-2 rounded-xl border border-[var(--glass-border)] bg-[var(--bg-secondary)] text-xs"
+                  >
+                    <option value="ALL">Todos los accesos</option>
+                    <option value="FREE">FREE</option>
+                    <option value="ONE_TIME">ONE_TIME</option>
+                    <option value="SUBSCRIPTION">SUBSCRIPTION</option>
+                    <option value="PROMOTIONAL">PROMOTIONAL</option>
+                  </select>
+                  {(studentSearch || courseFilter !== 'ALL' || studentAccessFilter !== 'ALL') && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setStudentSearch('');
+                        setCourseFilter('ALL');
+                        setStudentAccessFilter('ALL');
+                      }}
+                      className="text-[11px] font-bold text-[var(--accent)] hover:underline px-2"
+                    >
+                      Limpiar
+                    </button>
+                  )}
+                </div>
+                <span className="text-[11px] text-[var(--text-muted)] font-semibold">
+                  Mostrando {filteredStudents.length} de {data.enrolledStudents.length}
+                </span>
               </div>
 
               <div className="bg-[var(--bg-secondary)] border border-[var(--glass-border)] rounded-2xl overflow-x-auto">
@@ -1420,19 +1743,45 @@ export function AdminDashboardClient({ role }: { role: 'ADMIN' | 'TEACHER' }) {
                 </div>
               </div>
 
-              <div className="flex justify-end">
-                <select
-                  value={courseFilter}
-                  onChange={(e) => setCourseFilter(e.target.value)}
-                  className="px-3 py-2 rounded-xl border border-[var(--glass-border)] bg-[var(--bg-secondary)] text-xs"
-                >
-                  <option value="ALL">Todos los cursos</option>
-                  {data.courses.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.title}
-                    </option>
-                  ))}
-                </select>
+              <div className="flex flex-wrap gap-2.5 items-center justify-between">
+                <div className="flex flex-wrap gap-2 items-center flex-1 min-w-[240px]">
+                  <div className="relative flex-1 min-w-[200px] max-w-sm">
+                    <Search className="h-3.5 w-3.5 text-[var(--text-muted)] absolute left-3 top-2.5" />
+                    <input
+                      placeholder="Buscar lección, unidad o curso..."
+                      value={feedbackSearch}
+                      onChange={(e) => setFeedbackSearch(e.target.value)}
+                      className="w-full pl-8 pr-3 py-2 rounded-xl border border-[var(--glass-border)] bg-[var(--bg-secondary)] text-xs"
+                    />
+                  </div>
+                  <select
+                    value={courseFilter}
+                    onChange={(e) => setCourseFilter(e.target.value)}
+                    className="px-3 py-2 rounded-xl border border-[var(--glass-border)] bg-[var(--bg-secondary)] text-xs"
+                  >
+                    <option value="ALL">Todos los cursos</option>
+                    {data.courses.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.title}
+                      </option>
+                    ))}
+                  </select>
+                  {(feedbackSearch || courseFilter !== 'ALL') && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setFeedbackSearch('');
+                        setCourseFilter('ALL');
+                      }}
+                      className="text-[11px] font-bold text-[var(--accent)] hover:underline px-2"
+                    >
+                      Limpiar
+                    </button>
+                  )}
+                </div>
+                <span className="text-[11px] text-[var(--text-muted)] font-semibold">
+                  Mostrando {filteredFeedback.length} de {data.lessonFeedback.length}
+                </span>
               </div>
 
               <div className="bg-[var(--bg-secondary)] border border-[var(--glass-border)] rounded-2xl overflow-x-auto">
@@ -1619,6 +1968,7 @@ export function AdminDashboardClient({ role }: { role: 'ADMIN' | 'TEACHER' }) {
                           | 'SUBSCRIPTION_ANNUAL';
                         setNewCouponScope(val);
                         if (val !== 'COURSE') setNewCouponCourseId('');
+                        if (val === 'COURSE') setNewCouponFirstSubOnly(false);
                       }}
                       className="w-full px-2.5 py-2 rounded-xl border border-[var(--glass-border)] bg-[var(--bg-primary)] text-xs font-bold"
                     >
@@ -1655,7 +2005,29 @@ export function AdminDashboardClient({ role }: { role: 'ADMIN' | 'TEACHER' }) {
                       className="w-full px-3 py-2 rounded-xl border border-[var(--glass-border)] bg-[var(--bg-primary)] text-xs font-mono"
                     />
                   </div>
-                  {newCouponScope === 'COURSE' && (
+                  <div className="md:col-span-3 space-y-1">
+                    <label className="block text-[10px] font-bold text-[var(--text-muted)]">
+                      Válido desde (opcional)
+                    </label>
+                    <input
+                      type="datetime-local"
+                      value={newCouponValidFrom}
+                      onChange={(e) => setNewCouponValidFrom(e.target.value)}
+                      className="w-full px-3 py-2 rounded-xl border border-[var(--glass-border)] bg-[var(--bg-primary)] text-xs"
+                    />
+                  </div>
+                  <div className="md:col-span-3 space-y-1">
+                    <label className="block text-[10px] font-bold text-[var(--text-muted)]">
+                      Válido hasta (opcional)
+                    </label>
+                    <input
+                      type="datetime-local"
+                      value={newCouponValidUntil}
+                      onChange={(e) => setNewCouponValidUntil(e.target.value)}
+                      className="w-full px-3 py-2 rounded-xl border border-[var(--glass-border)] bg-[var(--bg-primary)] text-xs"
+                    />
+                  </div>
+                  {newCouponScope === 'COURSE' ? (
                     <div className="md:col-span-4 space-y-1">
                       <label className="block text-[10px] font-bold text-[var(--text-muted)]">
                         Curso específico (opcional)
@@ -1673,16 +2045,81 @@ export function AdminDashboardClient({ role }: { role: 'ADMIN' | 'TEACHER' }) {
                         ))}
                       </select>
                     </div>
+                  ) : (
+                    <label className="md:col-span-4 flex items-center gap-2 text-xs font-bold py-2 cursor-pointer text-[var(--text-secondary)]">
+                      <input
+                        type="checkbox"
+                        checked={newCouponFirstSubOnly}
+                        onChange={(e) => setNewCouponFirstSubOnly(e.target.checked)}
+                        className="accent-[var(--accent)]"
+                      />
+                      <span>
+                        Solo primera suscripción{' '}
+                        <span className="font-normal text-[var(--text-muted)]">
+                          (ej. cupón de bienvenida; bloquea usuarios con suscripción previa)
+                        </span>
+                      </span>
+                    </label>
                   )}
                   <button
                     type="submit"
-                    className={`${
-                      newCouponScope === 'COURSE' ? 'md:col-span-2' : 'md:col-span-6 md:justify-self-end'
-                    } px-5 py-2 rounded-xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white text-xs font-bold`}
+                    className="md:col-span-2 px-5 py-2 rounded-xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white text-xs font-bold"
                   >
                     Crear cupón
                   </button>
                 </form>
+
+                <div className="flex flex-wrap gap-2 items-center justify-between pt-2">
+                  <div className="flex flex-wrap gap-2 items-center flex-1 min-w-[240px]">
+                    <div className="relative flex-1 min-w-[180px] max-w-xs">
+                      <Search className="h-3.5 w-3.5 text-[var(--text-muted)] absolute left-3 top-2" />
+                      <input
+                        placeholder="Buscar cupón o descripción..."
+                        value={couponSearch}
+                        onChange={(e) => setCouponSearch(e.target.value)}
+                        className="w-full pl-8 pr-3 py-1.5 rounded-xl border border-[var(--glass-border)] bg-[var(--bg-primary)] text-xs"
+                      />
+                    </div>
+                    <select
+                      value={couponScopeFilter}
+                      onChange={(e) => setCouponScopeFilter(e.target.value)}
+                      className="px-2.5 py-1.5 rounded-xl border border-[var(--glass-border)] bg-[var(--bg-primary)] text-xs"
+                    >
+                      <option value="ALL">Todos los alcances</option>
+                      <option value="ALL_SCOPE">Todo</option>
+                      <option value="COURSE">Compra de curso</option>
+                      <option value="SUBSCRIPTION_MONTHLY">Suscripción mensual</option>
+                      <option value="SUBSCRIPTION_ANNUAL">Suscripción anual</option>
+                    </select>
+                    <select
+                      value={couponStatusFilter}
+                      onChange={(e) => setCouponStatusFilter(e.target.value)}
+                      className="px-2.5 py-1.5 rounded-xl border border-[var(--glass-border)] bg-[var(--bg-primary)] text-xs"
+                    >
+                      <option value="ALL">Todos los estados</option>
+                      <option value="ACTIVE">Vigentes ahora</option>
+                      <option value="SCHEDULED">Programados</option>
+                      <option value="EXPIRED">Vencidos</option>
+                      <option value="PAUSED">Pausados</option>
+                    </select>
+                    {(couponSearch || couponScopeFilter !== 'ALL' || couponStatusFilter !== 'ALL') && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setCouponSearch('');
+                          setCouponScopeFilter('ALL');
+                          setCouponStatusFilter('ALL');
+                        }}
+                        className="text-[11px] font-bold text-[var(--accent)] hover:underline px-1.5"
+                      >
+                        Limpiar
+                      </button>
+                    )}
+                  </div>
+                  <span className="text-[11px] text-[var(--text-muted)] font-semibold">
+                    Mostrando {filteredCoupons.length} de {data.coupons.length}
+                  </span>
+                </div>
 
                 <div className="rounded-xl border border-[var(--glass-border)] overflow-x-auto">
                   <table className="w-full text-left text-xs">
@@ -1692,19 +2129,22 @@ export function AdminDashboardClient({ role }: { role: 'ADMIN' | 'TEACHER' }) {
                         <th className="p-3">Alcance</th>
                         <th className="p-3">Descuento</th>
                         <th className="p-3">Usos / Disponibles</th>
+                        <th className="p-3">Vigencia</th>
                         <th className="p-3">Estado</th>
                         <th className="p-3 text-right">Acciones</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-[var(--glass-border)]">
-                      {data.coupons.length === 0 ? (
+                      {filteredCoupons.length === 0 ? (
                         <tr>
-                          <td colSpan={6} className="p-4 text-[var(--text-muted)]">
-                            No hay cupones creados todavía.
+                          <td colSpan={7} className="p-4 text-[var(--text-muted)]">
+                            {data.coupons.length === 0
+                              ? 'No hay cupones creados todavía.'
+                              : 'No hay cupones que coincidan con los filtros.'}
                           </td>
                         </tr>
                       ) : (
-                        data.coupons.map((cp) => {
+                        filteredCoupons.map((cp) => {
                           const isEditing = editingCouponId === cp.id;
                           const remaining =
                             cp.maxRedemptions !== null
@@ -1749,6 +2189,7 @@ export function AdminDashboardClient({ role }: { role: 'ADMIN' | 'TEACHER' }) {
                                         | 'SUBSCRIPTION_ANNUAL';
                                       setEditCouponScope(val);
                                       if (val !== 'COURSE') setEditCouponCourseId('');
+                                      if (val === 'COURSE') setEditCouponFirstSubOnly(false);
                                     }}
                                     className="w-full px-2 py-1 rounded-lg border border-[var(--accent)]/40 bg-[var(--bg-primary)] text-[11px] font-bold"
                                   >
@@ -1757,7 +2198,7 @@ export function AdminDashboardClient({ role }: { role: 'ADMIN' | 'TEACHER' }) {
                                     <option value="SUBSCRIPTION_MONTHLY">Suscripción mensual</option>
                                     <option value="SUBSCRIPTION_ANNUAL">Suscripción anual</option>
                                   </select>
-                                  {editCouponScope === 'COURSE' && (
+                                  {editCouponScope === 'COURSE' ? (
                                     <select
                                       value={editCouponCourseId}
                                       onChange={(e) => setEditCouponCourseId(e.target.value)}
@@ -1770,6 +2211,16 @@ export function AdminDashboardClient({ role }: { role: 'ADMIN' | 'TEACHER' }) {
                                         </option>
                                       ))}
                                     </select>
+                                  ) : (
+                                    <label className="flex items-center gap-1.5 text-[10px] font-bold text-[var(--text-secondary)] cursor-pointer">
+                                      <input
+                                        type="checkbox"
+                                        checked={editCouponFirstSubOnly}
+                                        onChange={(e) => setEditCouponFirstSubOnly(e.target.checked)}
+                                        className="accent-[var(--accent)]"
+                                      />
+                                      <span>Solo 1.ª suscripción</span>
+                                    </label>
                                   )}
                                 </td>
                                 <td className="p-2.5">
@@ -1799,6 +2250,22 @@ export function AdminDashboardClient({ role }: { role: 'ADMIN' | 'TEACHER' }) {
                                   <div className="text-[10px] text-[var(--text-muted)] mt-0.5">
                                     Usados: {cp.redemptionsCount}
                                   </div>
+                                </td>
+                                <td className="p-2.5 space-y-1">
+                                  <input
+                                    type="datetime-local"
+                                    title="Válido desde"
+                                    value={editCouponValidFrom}
+                                    onChange={(e) => setEditCouponValidFrom(e.target.value)}
+                                    className="w-full min-w-[155px] px-1.5 py-1 rounded-lg border border-[var(--accent)]/40 bg-[var(--bg-primary)] text-[10px]"
+                                  />
+                                  <input
+                                    type="datetime-local"
+                                    title="Válido hasta"
+                                    value={editCouponValidUntil}
+                                    onChange={(e) => setEditCouponValidUntil(e.target.value)}
+                                    className="w-full min-w-[155px] px-1.5 py-1 rounded-lg border border-[var(--accent)]/40 bg-[var(--bg-primary)] text-[10px]"
+                                  />
                                 </td>
                                 <td className="p-2.5">
                                   <label className="inline-flex items-center gap-1.5 text-[11px] font-bold cursor-pointer">
@@ -1847,9 +2314,16 @@ export function AdminDashboardClient({ role }: { role: 'ADMIN' | 'TEACHER' }) {
                                 )}
                               </td>
                               <td className="p-3">
-                                <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-[var(--bg-tertiary)] text-[var(--text-secondary)]">
-                                  {scopeLabel}
-                                </span>
+                                <div className="flex flex-wrap items-center gap-1">
+                                  <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-[var(--bg-tertiary)] text-[var(--text-secondary)]">
+                                    {scopeLabel}
+                                  </span>
+                                  {cp.firstSubscriptionOnly && (
+                                    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-violet-500/15 text-violet-700 dark:text-violet-300">
+                                      1.ª suscripción
+                                    </span>
+                                  )}
+                                </div>
                               </td>
                               <td className="p-3 font-mono font-bold">
                                 {cp.discountValue}
@@ -1871,17 +2345,53 @@ export function AdminDashboardClient({ role }: { role: 'ADMIN' | 'TEACHER' }) {
                                   </span>
                                 )}
                               </td>
+                              <td className="p-3 text-[10px] text-[var(--text-secondary)] whitespace-nowrap">
+                                {!cp.validFrom && !cp.validUntil ? (
+                                  <span className="text-[var(--text-muted)]">Sin vencimiento</span>
+                                ) : (
+                                  <div className="space-y-0.5">
+                                    <div>
+                                      Desde:{' '}
+                                      {cp.validFrom
+                                        ? new Date(cp.validFrom).toLocaleString('es-AR', {
+                                            dateStyle: 'short',
+                                            timeStyle: 'short',
+                                          })
+                                        : 'ya'}
+                                    </div>
+                                    <div>
+                                      Hasta:{' '}
+                                      {cp.validUntil
+                                        ? new Date(cp.validUntil).toLocaleString('es-AR', {
+                                            dateStyle: 'short',
+                                            timeStyle: 'short',
+                                          })
+                                        : 'sin fin'}
+                                    </div>
+                                  </div>
+                                )}
+                              </td>
                               <td className="p-3">
                                 <button
                                   type="button"
                                   onClick={() => void handleToggleCouponActive(cp)}
                                   className={`text-[10px] px-2 py-0.5 rounded-full font-bold ${
-                                    cp.isActive
-                                      ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
-                                      : 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                                    cp.validityStatus === 'EXPIRED'
+                                      ? 'bg-rose-500/15 text-rose-700 dark:text-rose-300'
+                                      : cp.validityStatus === 'SCHEDULED'
+                                        ? 'bg-sky-500/15 text-sky-700 dark:text-sky-300'
+                                        : cp.isActive
+                                          ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                                          : 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
                                   }`}
                                 >
-                                  {cp.isActive ? 'ACTIVO' : 'PAUSADO'}
+                                  {cp.validityStatus === 'EXPIRED'
+                                    ? 'VENCIDO'
+                                    : cp.validityStatus === 'SCHEDULED'
+                                      ? 'PROGRAMADO'
+                                      : cp.isActive
+                                        ? 'ACTIVO'
+                                        : 'PAUSADO'}
                                 </button>
                               </td>
                               <td className="p-3 text-right">
@@ -1916,11 +2426,66 @@ export function AdminDashboardClient({ role }: { role: 'ADMIN' | 'TEACHER' }) {
               </div>
 
               <div className="bg-[var(--bg-secondary)] border border-[var(--glass-border)] rounded-2xl overflow-x-auto">
-                <div className="px-5 py-4 border-b border-[var(--glass-border)]">
-                  <h2 className="text-sm font-extrabold">Suscripciones</h2>
-                  <p className="text-[11px] text-[var(--text-muted)]">
-                    Fecha de inicio, finalización/vencimiento y uso de cupones de descuento.
-                  </p>
+                <div className="px-5 py-4 border-b border-[var(--glass-border)] space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <h2 className="text-sm font-extrabold">Suscripciones</h2>
+                      <p className="text-[11px] text-[var(--text-muted)]">
+                        Fecha de inicio, finalización/vencimiento y uso de cupones de descuento.
+                      </p>
+                    </div>
+                    <span className="text-[11px] text-[var(--text-muted)] font-semibold">
+                      Mostrando {filteredSubscriptions.length} de {(data.subscriptions || []).length}
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap gap-2 items-center">
+                    <div className="relative flex-1 min-w-[200px] max-w-sm">
+                      <Search className="h-3.5 w-3.5 text-[var(--text-muted)] absolute left-3 top-2" />
+                      <input
+                        placeholder="Buscar usuario, email, plan o cupón..."
+                        value={subscriptionSearch}
+                        onChange={(e) => setSubscriptionSearch(e.target.value)}
+                        className="w-full pl-8 pr-3 py-1.5 rounded-xl border border-[var(--glass-border)] bg-[var(--bg-primary)] text-xs"
+                      />
+                    </div>
+                    <select
+                      value={subscriptionStatusFilter}
+                      onChange={(e) => setSubscriptionStatusFilter(e.target.value)}
+                      className="px-2.5 py-1.5 rounded-xl border border-[var(--glass-border)] bg-[var(--bg-primary)] text-xs"
+                    >
+                      <option value="ALL">Todos los estados</option>
+                      <option value="AUTHORIZED">AUTHORIZED</option>
+                      <option value="CANCELLED">CANCELLED</option>
+                      <option value="PENDING">PENDING</option>
+                      <option value="PAUSED">PAUSED</option>
+                      <option value="PAYMENT_FAILED">PAYMENT_FAILED</option>
+                      <option value="EXPIRED">EXPIRED</option>
+                    </select>
+                    <select
+                      value={subscriptionCouponFilter}
+                      onChange={(e) => setSubscriptionCouponFilter(e.target.value)}
+                      className="px-2.5 py-1.5 rounded-xl border border-[var(--glass-border)] bg-[var(--bg-primary)] text-xs"
+                    >
+                      <option value="ALL">Cupón: Todos</option>
+                      <option value="WITH_COUPON">Con cupón</option>
+                      <option value="WITHOUT_COUPON">Sin cupón</option>
+                    </select>
+                    {(subscriptionSearch ||
+                      subscriptionStatusFilter !== 'ALL' ||
+                      subscriptionCouponFilter !== 'ALL') && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSubscriptionSearch('');
+                          setSubscriptionStatusFilter('ALL');
+                          setSubscriptionCouponFilter('ALL');
+                        }}
+                        className="text-[11px] font-bold text-[var(--accent)] hover:underline px-1.5"
+                      >
+                        Limpiar
+                      </button>
+                    )}
+                  </div>
                 </div>
                 <table className="w-full text-left text-xs">
                   <thead className="bg-[var(--bg-primary)] text-[var(--text-muted)] uppercase text-[10px]">
@@ -1931,17 +2496,22 @@ export function AdminDashboardClient({ role }: { role: 'ADMIN' | 'TEACHER' }) {
                       <th className="p-3">Inicio</th>
                       <th className="p-3">Finalización</th>
                       <th className="p-3">Cupón</th>
+                      <th className="p-3 text-right">Acciones</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[var(--glass-border)]">
-                    {!data.subscriptions || data.subscriptions.length === 0 ? (
+                    {filteredSubscriptions.length === 0 ? (
                       <tr>
-                        <td colSpan={6} className="p-4 text-[var(--text-muted)]">
-                          Sin suscripciones registradas todavía.
+                        <td colSpan={7} className="p-4 text-[var(--text-muted)]">
+                          {!data.subscriptions || data.subscriptions.length === 0
+                            ? 'Sin suscripciones registradas todavía.'
+                            : 'No hay suscripciones que coincidan con los filtros.'}
                         </td>
                       </tr>
                     ) : (
-                      data.subscriptions.map((sub) => {
+                      filteredSubscriptions.map((sub) => {
+                        const isEditingSub = editingSubId === sub.id;
+                        const isSavingSub = savingSubId === sub.id;
                         const statusClass =
                           sub.status === 'AUTHORIZED'
                             ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
@@ -1949,7 +2519,8 @@ export function AdminDashboardClient({ role }: { role: 'ADMIN' | 'TEACHER' }) {
                               ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
                               : 'bg-rose-500/15 text-rose-700 dark:text-rose-300';
                         return (
-                          <tr key={sub.id}>
+                          <React.Fragment key={sub.id}>
+                          <tr>
                             <td className="p-3">
                               <div className="font-bold text-[var(--text-primary)]">
                                 {sub.userName || 'Sin nombre'}
@@ -1996,7 +2567,137 @@ export function AdminDashboardClient({ role }: { role: 'ADMIN' | 'TEACHER' }) {
                                 <span className="text-[11px] text-[var(--text-muted)]">No</span>
                               )}
                             </td>
+                            <td className="p-3 text-right">
+                              <button
+                                type="button"
+                                disabled={isSavingSub}
+                                onClick={() =>
+                                  isEditingSub ? setEditingSubId(null) : startEditSubscription(sub)
+                                }
+                                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[var(--glass-border)] hover:border-[var(--accent)] text-[11px] font-bold"
+                              >
+                                <Edit3 className="h-3 w-3" />
+                                {isEditingSub ? 'Cerrar' : 'Editar'}
+                              </button>
+                            </td>
                           </tr>
+                          {isEditingSub && (
+                            <tr className="bg-[var(--accent)]/5">
+                              <td colSpan={7} className="p-4">
+                                <div className="grid grid-cols-1 md:grid-cols-6 gap-3 items-end">
+                                  <div className="space-y-1">
+                                    <label className="block text-[10px] font-bold text-[var(--text-muted)]">
+                                      Plan
+                                    </label>
+                                    <select
+                                      value={editSubPlanId}
+                                      onChange={(e) => setEditSubPlanId(e.target.value)}
+                                      className="w-full px-2.5 py-1.5 rounded-lg border border-[var(--accent)]/40 bg-[var(--bg-primary)] text-xs font-bold"
+                                    >
+                                      {data.plans.map((pl) => (
+                                        <option key={pl.id} value={pl.id}>
+                                          {pl.name}
+                                        </option>
+                                      ))}
+                                    </select>
+                                  </div>
+                                  <div className="space-y-1">
+                                    <label className="block text-[10px] font-bold text-[var(--text-muted)]">
+                                      Estado
+                                    </label>
+                                    <select
+                                      value={editSubStatus}
+                                      onChange={(e) => setEditSubStatus(e.target.value)}
+                                      className="w-full px-2.5 py-1.5 rounded-lg border border-[var(--accent)]/40 bg-[var(--bg-primary)] text-xs font-bold"
+                                    >
+                                      <option value="AUTHORIZED">AUTHORIZED</option>
+                                      <option value="PENDING">PENDING</option>
+                                      <option value="PAUSED">PAUSED</option>
+                                      <option value="PAYMENT_FAILED">PAYMENT_FAILED</option>
+                                      <option value="CANCELLED">CANCELLED</option>
+                                      <option value="EXPIRED">EXPIRED</option>
+                                    </select>
+                                  </div>
+                                  <div className="space-y-1">
+                                    <label className="block text-[10px] font-bold text-[var(--text-muted)]">
+                                      Fecha de inicio
+                                    </label>
+                                    <input
+                                      type="date"
+                                      value={editSubStart}
+                                      onChange={(e) => setEditSubStart(e.target.value)}
+                                      className="w-full px-2.5 py-1.5 rounded-lg border border-[var(--glass-border)] bg-[var(--bg-primary)] text-xs"
+                                    />
+                                  </div>
+                                  <div className="space-y-1">
+                                    <label className="block text-[10px] font-bold text-[var(--text-muted)]">
+                                      Fecha de finalización
+                                    </label>
+                                    <input
+                                      type="date"
+                                      value={editSubEnd}
+                                      onChange={(e) => setEditSubEnd(e.target.value)}
+                                      className="w-full px-2.5 py-1.5 rounded-lg border border-[var(--glass-border)] bg-[var(--bg-primary)] text-xs"
+                                    />
+                                  </div>
+                                  <div className="md:col-span-2 space-y-1">
+                                    <label className="block text-[10px] font-bold text-[var(--text-muted)]">
+                                      Nota / motivo (opcional)
+                                    </label>
+                                    <input
+                                      type="text"
+                                      maxLength={200}
+                                      placeholder="Ej. Extensión por cortesía"
+                                      value={editSubNote}
+                                      onChange={(e) => setEditSubNote(e.target.value)}
+                                      className="w-full px-2.5 py-1.5 rounded-lg border border-[var(--glass-border)] bg-[var(--bg-primary)] text-xs"
+                                    />
+                                  </div>
+                                </div>
+                                <div className="flex flex-wrap items-center justify-between gap-3 mt-3">
+                                  <div>
+                                    {editSubStatus === 'CANCELLED' &&
+                                      sub.hasMpPreapproval &&
+                                      sub.status !== 'CANCELLED' && (
+                                        <label className="inline-flex items-center gap-2 text-xs font-bold text-rose-700 dark:text-rose-300 cursor-pointer">
+                                          <input
+                                            type="checkbox"
+                                            checked={editSubCancelMp}
+                                            onChange={(e) => setEditSubCancelMp(e.target.checked)}
+                                            className="accent-rose-600"
+                                          />
+                                          <span>Cancelar también la renovación automática en Mercado Pago</span>
+                                        </label>
+                                      )}
+                                  </div>
+                                  <div className="flex items-center gap-2">
+                                    <button
+                                      type="button"
+                                      disabled={isSavingSub}
+                                      onClick={() => void handleSaveSubscription(sub.id)}
+                                      className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-hover)] disabled:opacity-50 text-white text-xs font-bold"
+                                    >
+                                      {isSavingSub ? (
+                                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                      ) : (
+                                        <Save className="h-3.5 w-3.5" />
+                                      )}
+                                      {isSavingSub ? 'Guardando...' : 'Guardar cambios'}
+                                    </button>
+                                    <button
+                                      type="button"
+                                      disabled={isSavingSub}
+                                      onClick={() => setEditingSubId(null)}
+                                      className="px-3 py-1.5 rounded-lg border border-[var(--glass-border)] text-xs font-bold text-[var(--text-muted)]"
+                                    >
+                                      Cancelar
+                                    </button>
+                                  </div>
+                                </div>
+                              </td>
+                            </tr>
+                          )}
+                          </React.Fragment>
                         );
                       })
                     )}
@@ -2005,11 +2706,67 @@ export function AdminDashboardClient({ role }: { role: 'ADMIN' | 'TEACHER' }) {
               </div>
 
               <div className="bg-[var(--bg-secondary)] border border-[var(--glass-border)] rounded-2xl overflow-x-auto">
-                <div className="px-5 py-4 border-b border-[var(--glass-border)]">
-                  <h2 className="text-sm font-extrabold">Historial de pagos y reembolsos</h2>
-                  <p className="text-[11px] text-[var(--text-muted)]">
-                    Detalle de cupones aplicados y opción para emitir reembolsos totales o parciales en Mercado Pago.
-                  </p>
+                <div className="px-5 py-4 border-b border-[var(--glass-border)] space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <h2 className="text-sm font-extrabold">Historial de pagos y reembolsos</h2>
+                      <p className="text-[11px] text-[var(--text-muted)]">
+                        Detalle de cupones aplicados y opción para emitir reembolsos totales o parciales en Mercado Pago.
+                      </p>
+                    </div>
+                    <span className="text-[11px] text-[var(--text-muted)] font-semibold">
+                      Mostrando {filteredPayments.length} de {data.payments.length}
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap gap-2 items-center">
+                    <div className="relative flex-1 min-w-[200px] max-w-sm">
+                      <Search className="h-3.5 w-3.5 text-[var(--text-muted)] absolute left-3 top-2" />
+                      <input
+                        placeholder="Buscar email, concepto, cupón o MP #ID..."
+                        value={paymentSearch}
+                        onChange={(e) => setPaymentSearch(e.target.value)}
+                        className="w-full pl-8 pr-3 py-1.5 rounded-xl border border-[var(--glass-border)] bg-[var(--bg-primary)] text-xs"
+                      />
+                    </div>
+                    <select
+                      value={paymentStatusFilter}
+                      onChange={(e) => setPaymentStatusFilter(e.target.value)}
+                      className="px-2.5 py-1.5 rounded-xl border border-[var(--glass-border)] bg-[var(--bg-primary)] text-xs"
+                    >
+                      <option value="ALL">Todos los estados</option>
+                      <option value="APPROVED">APPROVED</option>
+                      <option value="PARTIALLY_REFUNDED">Reembolso parcial</option>
+                      <option value="REFUNDED">REFUNDED</option>
+                      <option value="PENDING">PENDING</option>
+                      <option value="IN_PROCESS">IN_PROCESS</option>
+                      <option value="REJECTED">REJECTED</option>
+                      <option value="CANCELLED">CANCELLED</option>
+                    </select>
+                    <select
+                      value={paymentCouponFilter}
+                      onChange={(e) => setPaymentCouponFilter(e.target.value)}
+                      className="px-2.5 py-1.5 rounded-xl border border-[var(--glass-border)] bg-[var(--bg-primary)] text-xs"
+                    >
+                      <option value="ALL">Cupón: Todos</option>
+                      <option value="WITH_COUPON">Con cupón</option>
+                      <option value="WITHOUT_COUPON">Sin cupón</option>
+                    </select>
+                    {(paymentSearch ||
+                      paymentStatusFilter !== 'ALL' ||
+                      paymentCouponFilter !== 'ALL') && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setPaymentSearch('');
+                          setPaymentStatusFilter('ALL');
+                          setPaymentCouponFilter('ALL');
+                        }}
+                        className="text-[11px] font-bold text-[var(--accent)] hover:underline px-1.5"
+                      >
+                        Limpiar
+                      </button>
+                    )}
+                  </div>
                 </div>
                 <table className="w-full text-left text-xs">
                   <thead className="bg-[var(--bg-primary)] text-[var(--text-muted)] uppercase text-[10px]">
@@ -2024,14 +2781,16 @@ export function AdminDashboardClient({ role }: { role: 'ADMIN' | 'TEACHER' }) {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[var(--glass-border)]">
-                    {data.payments.length === 0 ? (
+                    {filteredPayments.length === 0 ? (
                       <tr>
                         <td colSpan={7} className="p-4 text-[var(--text-muted)]">
-                          Sin transacciones registradas todavía.
+                          {data.payments.length === 0
+                            ? 'Sin transacciones registradas todavía.'
+                            : 'No hay pagos que coincidan con los filtros.'}
                         </td>
                       </tr>
                     ) : (
-                      data.payments.map((p) => {
+                      filteredPayments.map((p) => {
                         const refundedCents = p.refundedCents ?? 0;
                         const remainingCents =
                           p.remainingCents ??
@@ -2222,6 +2981,16 @@ export function AdminDashboardClient({ role }: { role: 'ADMIN' | 'TEACHER' }) {
             </div>
           )}
 
+          {/* Announcements Tab (ADMIN only) */}
+          {tab === 'announcements' && role === 'ADMIN' && (
+            <AnnouncementsManager
+              announcements={data.announcements || []}
+              onChanged={load}
+              onError={setError}
+              onNotice={setNotice}
+            />
+          )}
+
           {/* Users Tab (ADMIN only) */}
           {tab === 'users' && role === 'ADMIN' && (
             <div className="space-y-6">
@@ -2323,6 +3092,56 @@ export function AdminDashboardClient({ role }: { role: 'ADMIN' | 'TEACHER' }) {
                 </div>
               )}
 
+              <div className="flex flex-wrap gap-2.5 items-center justify-between">
+                <div className="flex flex-wrap gap-2 items-center flex-1 min-w-[240px]">
+                  <div className="relative flex-1 min-w-[200px] max-w-sm">
+                    <Search className="h-3.5 w-3.5 text-[var(--text-muted)] absolute left-3 top-2.5" />
+                    <input
+                      placeholder="Buscar por nombre o email..."
+                      value={userSearch}
+                      onChange={(e) => setUserSearch(e.target.value)}
+                      className="w-full pl-8 pr-3 py-2 rounded-xl border border-[var(--glass-border)] bg-[var(--bg-secondary)] text-xs"
+                    />
+                  </div>
+                  <select
+                    value={userRoleFilter}
+                    onChange={(e) => setUserRoleFilter(e.target.value)}
+                    className="px-3 py-2 rounded-xl border border-[var(--glass-border)] bg-[var(--bg-secondary)] text-xs"
+                  >
+                    <option value="ALL">Todos los roles</option>
+                    <option value="ADMIN">ADMIN</option>
+                    <option value="TEACHER">TEACHER</option>
+                    <option value="STUDENT">STUDENT</option>
+                  </select>
+                  <select
+                    value={userStatusFilter}
+                    onChange={(e) => setUserStatusFilter(e.target.value)}
+                    className="px-3 py-2 rounded-xl border border-[var(--glass-border)] bg-[var(--bg-secondary)] text-xs"
+                  >
+                    <option value="ALL">Todos los estados</option>
+                    <option value="ACTIVE">ACTIVE</option>
+                    <option value="PENDING_VERIFICATION">PENDING_VERIFICATION</option>
+                    <option value="SUSPENDED">SUSPENDED</option>
+                  </select>
+                  {(userSearch || userRoleFilter !== 'ALL' || userStatusFilter !== 'ALL') && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setUserSearch('');
+                        setUserRoleFilter('ALL');
+                        setUserStatusFilter('ALL');
+                      }}
+                      className="text-[11px] font-bold text-[var(--accent)] hover:underline px-2"
+                    >
+                      Limpiar
+                    </button>
+                  )}
+                </div>
+                <span className="text-[11px] text-[var(--text-muted)] font-semibold">
+                  Mostrando {filteredUsers.length} de {data.users.length}
+                </span>
+              </div>
+
               <div className="bg-[var(--bg-secondary)] border border-[var(--glass-border)] rounded-2xl overflow-x-auto">
                 <table className="w-full text-left text-xs">
                   <thead className="bg-[var(--bg-primary)] text-[var(--text-muted)] uppercase text-[10px]">
@@ -2335,7 +3154,13 @@ export function AdminDashboardClient({ role }: { role: 'ADMIN' | 'TEACHER' }) {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[var(--glass-border)]">
-                    {data.users.map((u) => {
+                    {filteredUsers.length === 0 ? (
+                      <tr>
+                        <td colSpan={5} className="p-4 text-[var(--text-muted)]">
+                          No hay usuarios que coincidan con los filtros seleccionados.
+                        </td>
+                      </tr>
+                    ) : filteredUsers.map((u) => {
                       const busy = userActionLoadingId?.startsWith(`${u.id}:`) ?? false;
                       return (
                         <tr key={u.id}>

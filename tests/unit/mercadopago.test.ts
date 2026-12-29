@@ -215,5 +215,31 @@ describe('Mercado Pago Security & Pricing', () => {
         { kind: 'COURSE', courseId: 'c1' }
       ).valid
     ).toBe(true);
+
+    // First-subscription-only coupons
+    expect(
+      isCouponApplicableToTarget(
+        { scope: 'ALL', applicableCourseId: null, firstSubscriptionOnly: true },
+        { kind: 'SUBSCRIPTION', billingInterval: 'MONTHLY', hasPriorSubscription: false }
+      ).valid
+    ).toBe(true);
+    expect(
+      isCouponApplicableToTarget(
+        { scope: 'SUBSCRIPTION_ANNUAL', applicableCourseId: null, firstSubscriptionOnly: true },
+        { kind: 'SUBSCRIPTION', billingInterval: 'ANNUAL', hasPriorSubscription: false }
+      ).valid
+    ).toBe(true);
+    expect(
+      isCouponApplicableToTarget(
+        { scope: 'ALL', applicableCourseId: null, firstSubscriptionOnly: true },
+        { kind: 'SUBSCRIPTION', billingInterval: 'MONTHLY', hasPriorSubscription: true }
+      ).valid
+    ).toBe(false);
+    expect(
+      isCouponApplicableToTarget(
+        { scope: 'ALL', applicableCourseId: null, firstSubscriptionOnly: true },
+        { kind: 'COURSE', courseId: 'c1' }
+      ).valid
+    ).toBe(false);
   });
 });

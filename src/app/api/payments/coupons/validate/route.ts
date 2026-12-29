@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { prisma, isDatabaseConfigured } from '@/lib/db/prisma';
+import { getCurrentUser } from '@/lib/auth/session';
+import { hasUserPriorSubscription } from '@/lib/payments/access';
 import {
   calculateDiscountedAmount,
   isCouponApplicableToTarget,
@@ -36,7 +38,11 @@ export async function POST(req: Request) {
   let baseAmountCents = 0;
   let couponTarget:
     | { kind: 'COURSE'; courseId: string }
-    | { kind: 'SUBSCRIPTION'; billingInterval: 'MONTHLY' | 'ANNUAL' };
+    | {
+        kind: 'SUBSCRIPTION';
+        billingInterval: 'MONTHLY' | 'ANNUAL';
+        hasPriorSubscription?: boolean;
+      };
 
   if (parsed.data.planSlug) {
     const plan = await prisma.plan.findUnique({ where: { slug: parsed.data.planSlug } });
@@ -60,22 +66,54 @@ export async function POST(req: Request) {
     where: { code: parsed.data.code.toUpperCase() },
   });
   const now = new Date();
-  if (
-    !coupon ||
-    !coupon.isActive ||
-    (coupon.validFrom && coupon.validFrom > now) ||
-    (coupon.validUntil && coupon.validUntil < now) ||
-    (coupon.maxRedemptions !== null && coupon.redemptionsCount >= coupon.maxRedemptions)
-  ) {
+  if (!coupon || !coupon.isActive) {
     return NextResponse.json(
-      { valid: false, error: 'Cupón inválido, agotado o expirado.' },
+      { valid: false, error: 'Cupón inválido o inactivo.' },
+      { status: 400 }
+    );
+  }
+  if (coupon.validFrom && coupon.validFrom > now) {
+    return NextResponse.json(
+      { valid: false, error: 'Este cupón todavía no está vigente.' },
+      { status: 400 }
+    );
+  }
+  if (coupon.validUntil && coupon.validUntil < now) {
+    return NextResponse.json(
+      { valid: false, error: 'Este cupón ya venció.' },
+      { status: 400 }
+    );
+  }
+  if (coupon.maxRedemptions !== null && coupon.redemptionsCount >= coupon.maxRedemptions) {
+    return NextResponse.json(
+      { valid: false, error: 'Este cupón alcanzó el límite máximo de usos.' },
       { status: 400 }
     );
   }
 
+  let resolvedTarget = couponTarget;
+  if (coupon.firstSubscriptionOnly && couponTarget.kind === 'SUBSCRIPTION') {
+    const user = await getCurrentUser();
+    if (!user) {
+      return NextResponse.json(
+        {
+          valid: false,
+          error: 'Iniciá sesión para aplicar este cupón exclusivo de primera suscripción.',
+        },
+        { status: 400 }
+      );
+    }
+    const hasPriorSubscription = await hasUserPriorSubscription(user.id);
+    resolvedTarget = { ...couponTarget, hasPriorSubscription };
+  }
+
   const scopeCheck = isCouponApplicableToTarget(
-    { scope: coupon.scope, applicableCourseId: coupon.applicableCourseId },
-    couponTarget
+    {
+      scope: coupon.scope,
+      applicableCourseId: coupon.applicableCourseId,
+      firstSubscriptionOnly: coupon.firstSubscriptionOnly,
+    },
+    resolvedTarget
   );
   if (!scopeCheck.valid) {
     return NextResponse.json(

@@ -16,10 +16,13 @@ const couponCreateSchema = z.object({
   code: z.string().trim().min(3, 'El código debe tener al menos 3 caracteres.').max(40),
   description: z.string().trim().max(200).optional().default(''),
   scope: couponScopeEnum.optional().default('ALL'),
+  firstSubscriptionOnly: z.boolean().optional().default(false),
   applicableCourseId: z.string().trim().min(1).nullable().optional(),
   discountType: z.enum(['PERCENTAGE', 'FIXED_AMOUNT']),
   discountValue: z.number().int().min(1, 'El descuento debe ser mayor a 0.'),
   maxRedemptions: z.number().int().min(1, 'El límite de usos debe ser al menos 1.').nullable().optional(),
+  validFrom: z.string().trim().nullable().optional(),
+  validUntil: z.string().trim().nullable().optional(),
 });
 
 const couponUpdateSchema = z.object({
@@ -27,12 +30,28 @@ const couponUpdateSchema = z.object({
   code: z.string().trim().min(3, 'El código debe tener al menos 3 caracteres.').max(40).optional(),
   description: z.string().trim().max(200).optional(),
   scope: couponScopeEnum.optional(),
+  firstSubscriptionOnly: z.boolean().optional(),
   applicableCourseId: z.string().trim().min(1).nullable().optional(),
   discountType: z.enum(['PERCENTAGE', 'FIXED_AMOUNT']).optional(),
   discountValue: z.number().int().min(1, 'El descuento debe ser mayor a 0.').optional(),
   maxRedemptions: z.number().int().min(1, 'El límite de usos debe ser al menos 1.').nullable().optional(),
+  validFrom: z.string().trim().nullable().optional(),
+  validUntil: z.string().trim().nullable().optional(),
   isActive: z.boolean().optional(),
 });
+
+function parseOptionalCouponDate(
+  raw: string | null | undefined
+): { ok: true; date: Date | null } | { ok: false } {
+  if (raw === undefined || raw === null || raw.trim() === '') {
+    return { ok: true, date: null };
+  }
+  const d = new Date(raw);
+  if (Number.isNaN(d.getTime())) {
+    return { ok: false };
+  }
+  return { ok: true, date: d };
+}
 
 const planPatchSchema = z.object({
   id: z.string().min(1),
@@ -88,16 +107,35 @@ export async function POST(req: Request) {
   const scope = parsed.data.scope ?? 'ALL';
   const applicableCourseId =
     scope === 'COURSE' ? (parsed.data.applicableCourseId ?? null) : null;
+  const firstSubscriptionOnly =
+    scope === 'COURSE' ? false : Boolean(parsed.data.firstSubscriptionOnly);
+  const validFromRes = parseOptionalCouponDate(parsed.data.validFrom);
+  const validUntilRes = parseOptionalCouponDate(parsed.data.validUntil);
+  if (!validFromRes.ok || !validUntilRes.ok) {
+    return NextResponse.json(
+      { error: 'Formato de fecha/hora de vigencia inválido.' },
+      { status: 400 }
+    );
+  }
+  if (validFromRes.date && validUntilRes.date && validUntilRes.date <= validFromRes.date) {
+    return NextResponse.json(
+      { error: 'La fecha de vencimiento debe ser posterior a la fecha de inicio.' },
+      { status: 400 }
+    );
+  }
 
   const coupon = await prisma.coupon.create({
     data: {
       code: normalizedCode,
       description: parsed.data.description,
       scope,
+      firstSubscriptionOnly,
       applicableCourseId,
       discountType: parsed.data.discountType,
       discountValue: parsed.data.discountValue,
       maxRedemptions: parsed.data.maxRedemptions ?? null,
+      validFrom: validFromRes.date,
+      validUntil: validUntilRes.date,
       isActive: true,
     },
   });
@@ -110,10 +148,13 @@ export async function POST(req: Request) {
     metadata: {
       code: coupon.code,
       scope: coupon.scope,
+      firstSubscriptionOnly: coupon.firstSubscriptionOnly,
       applicableCourseId: coupon.applicableCourseId,
       discountType: coupon.discountType,
       discountValue: coupon.discountValue,
       maxRedemptions: coupon.maxRedemptions,
+      validFrom: coupon.validFrom?.toISOString() ?? null,
+      validUntil: coupon.validUntil?.toISOString() ?? null,
     },
   });
 
@@ -224,6 +265,32 @@ export async function PUT(req: Request) {
         ? parsed.data.applicableCourseId
         : current.applicableCourseId
       : null;
+  const nextFirstSubscriptionOnly =
+    nextScope === 'COURSE'
+      ? false
+      : parsed.data.firstSubscriptionOnly !== undefined
+        ? parsed.data.firstSubscriptionOnly
+        : current.firstSubscriptionOnly;
+  const validFromRes =
+    parsed.data.validFrom !== undefined
+      ? parseOptionalCouponDate(parsed.data.validFrom)
+      : { ok: true as const, date: current.validFrom };
+  const validUntilRes =
+    parsed.data.validUntil !== undefined
+      ? parseOptionalCouponDate(parsed.data.validUntil)
+      : { ok: true as const, date: current.validUntil };
+  if (!validFromRes.ok || !validUntilRes.ok) {
+    return NextResponse.json(
+      { error: 'Formato de fecha/hora de vigencia inválido.' },
+      { status: 400 }
+    );
+  }
+  if (validFromRes.date && validUntilRes.date && validUntilRes.date <= validFromRes.date) {
+    return NextResponse.json(
+      { error: 'La fecha de vencimiento debe ser posterior a la fecha de inicio.' },
+      { status: 400 }
+    );
+  }
 
   const updated = await prisma.coupon.update({
     where: { id: current.id },
@@ -231,10 +298,13 @@ export async function PUT(req: Request) {
       ...(nextCode !== undefined ? { code: nextCode } : {}),
       ...(parsed.data.description !== undefined ? { description: parsed.data.description } : {}),
       scope: nextScope,
+      firstSubscriptionOnly: nextFirstSubscriptionOnly,
       applicableCourseId: nextApplicableCourseId,
       ...(parsed.data.discountType !== undefined ? { discountType: parsed.data.discountType } : {}),
       ...(parsed.data.discountValue !== undefined ? { discountValue: parsed.data.discountValue } : {}),
       ...(parsed.data.maxRedemptions !== undefined ? { maxRedemptions: parsed.data.maxRedemptions } : {}),
+      ...(parsed.data.validFrom !== undefined ? { validFrom: validFromRes.date } : {}),
+      ...(parsed.data.validUntil !== undefined ? { validUntil: validUntilRes.date } : {}),
       ...(parsed.data.isActive !== undefined ? { isActive: parsed.data.isActive } : {}),
     },
   });
@@ -247,10 +317,13 @@ export async function PUT(req: Request) {
     metadata: {
       code: updated.code,
       scope: updated.scope,
+      firstSubscriptionOnly: updated.firstSubscriptionOnly,
       applicableCourseId: updated.applicableCourseId,
       discountType: updated.discountType,
       discountValue: updated.discountValue,
       maxRedemptions: updated.maxRedemptions,
+      validFrom: updated.validFrom?.toISOString() ?? null,
+      validUntil: updated.validUntil?.toISOString() ?? null,
       isActive: updated.isActive,
     },
   });

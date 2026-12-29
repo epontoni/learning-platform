@@ -39,6 +39,29 @@ export interface ActiveSubscriptionSummary {
 }
 
 /**
+ * Returns true if the user has ever had a non-PENDING subscription or a
+ * completed/refunded subscription payment. Abandoned PENDING checkouts do not
+ * disqualify a user from "first subscription only" coupons.
+ */
+export async function hasUserPriorSubscription(userId: string): Promise<boolean> {
+  const [priorSub, priorPayment] = await Promise.all([
+    prisma.subscription.findFirst({
+      where: { userId, status: { not: 'PENDING' } },
+      select: { id: true },
+    }),
+    prisma.payment.findFirst({
+      where: {
+        userId,
+        productType: 'SUBSCRIPTION_PAYMENT',
+        status: { in: ['APPROVED', 'REFUNDED'] },
+      },
+      select: { id: true },
+    }),
+  ]);
+  return Boolean(priorSub || priorPayment);
+}
+
+/**
  * Returns the user's currently effective subscription (AUTHORIZED or CANCELLED
  * inside its already-paid grace period), or null if none is active.
  */
@@ -190,21 +213,83 @@ export async function applyVerifiedPaymentOutcome(params: {
 
     if (
       params.status === 'REFUNDED' &&
-      params.statusDetail !== 'partially_refunded' &&
-      payment.courseId
+      params.statusDetail !== 'partially_refunded'
     ) {
-      await tx.enrollment.updateMany({
-        where: {
-          userId: payment.userId,
-          courseId: payment.courseId,
-          accessType: 'ONE_TIME',
-        },
-        data: { status: 'REVOKED' },
-      });
+      if (payment.courseId) {
+        await tx.enrollment.updateMany({
+          where: {
+            userId: payment.userId,
+            courseId: payment.courseId,
+            accessType: 'ONE_TIME',
+          },
+          data: { status: 'REVOKED' },
+        });
+      }
+      if (payment.subscriptionId) {
+        await cancelSubscriptionForRefund(
+          tx,
+          payment.subscriptionId,
+          payment.id,
+          new Date(),
+          'payment_refunded_webhook'
+        );
+      }
     }
 
     return { updated: true, grantedAccess };
   });
+}
+
+/**
+ * Cancels a subscription immediately and expires its SUBSCRIPTION enrollments
+ * when a full refund is processed for one of its payments.
+ */
+async function cancelSubscriptionForRefund(
+  tx: Prisma.TransactionClient,
+  subscriptionId: string,
+  paymentId: string,
+  now: Date,
+  reason: string
+): Promise<boolean> {
+  const sub = await tx.subscription.findUnique({
+    where: { id: subscriptionId },
+    select: { id: true, userId: true, status: true, cancelledAt: true, history: true },
+  });
+  if (!sub) return false;
+
+  const historyArr = Array.isArray(sub.history) ? [...sub.history] : [];
+  historyArr.push({
+    at: now.toISOString(),
+    from: sub.status,
+    to: 'CANCELLED',
+    reason,
+    paymentId,
+  });
+
+  await tx.subscription.update({
+    where: { id: sub.id },
+    data: {
+      status: 'CANCELLED',
+      cancelledAt: sub.cancelledAt ?? now,
+      cancelAtPeriodEnd: false,
+      currentPeriodEnd: now,
+      history: historyArr as Prisma.InputJsonValue,
+    },
+  });
+
+  await tx.enrollment.updateMany({
+    where: {
+      userId: sub.userId,
+      accessType: 'SUBSCRIPTION',
+      status: 'ACTIVE',
+    },
+    data: {
+      status: 'EXPIRED',
+      expiresAt: now,
+    },
+  });
+
+  return true;
 }
 
 /**
@@ -385,6 +470,15 @@ export async function recordSubscriptionPayment(params: {
           auditPayload: mergedPayload as unknown as Prisma.InputJsonValue,
         },
       });
+      if (nextStatus === 'REFUNDED' && params.statusDetail !== 'partially_refunded') {
+        await cancelSubscriptionForRefund(
+          tx,
+          sub.id,
+          existing.id,
+          new Date(),
+          'payment_refunded_webhook'
+        );
+      }
       return { recorded: true, paymentId: existing.id };
     }
 
@@ -405,6 +499,16 @@ export async function recordSubscriptionPayment(params: {
         auditPayload: baseAudit as unknown as Prisma.InputJsonValue,
       },
     });
+
+    if (params.status === 'REFUNDED' && params.statusDetail !== 'partially_refunded') {
+      await cancelSubscriptionForRefund(
+        tx,
+        sub.id,
+        created.id,
+        new Date(),
+        'payment_refunded_webhook'
+      );
+    }
 
     return { recorded: true, paymentId: created.id };
   });

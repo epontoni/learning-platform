@@ -701,7 +701,8 @@ model Coupon {
   id                String       @id @default(cuid())
   code              String       @unique
   description       String       @default("")
-  scope             CouponScope  @default(ALL)
+  scope                 CouponScope  @default(ALL)
+  firstSubscriptionOnly Boolean      @default(false)
   discountType      DiscountType
   discountValue     Int
   maxRedemptions    Int?
@@ -803,4 +804,23 @@ model WebhookEvent {
 
   @@index([provider, topic, processed])
   @@index([receivedAt])
+}
+
+model SiteAnnouncement {
+  id          String    @id @default(cuid())
+  message     String
+  badgeText   String    @default("")
+  couponCode  String?
+  ctaLabel    String?
+  ctaUrl      String?
+  variant     String    @default("PROMO") // PROMO | ACCENT | SUCCESS | INFO | WARNING
+  isActive    Boolean   @default(true)
+  startsAt    DateTime?
+  endsAt      DateTime?
+  priority    Int       @default(0)
+  createdById String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([isActive, startsAt, endsAt])
 }
