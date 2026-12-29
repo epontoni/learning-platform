@@ -14,6 +14,12 @@ import { logAuditEvent } from '@/lib/security/audit';
 const checkoutSchema = z.object({
   courseSlug: z.string().min(1),
   couponCode: z.string().trim().max(40).optional(),
+  payerIdentification: z
+    .object({
+      type: z.string().trim().min(2).max(10),
+      number: z.string().trim().min(5).max(20),
+    })
+    .optional(),
 });
 
 export async function POST(req: Request) {
@@ -45,7 +51,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: 'Datos inválidos.' }, { status: 400 });
   }
 
-  const { courseSlug, couponCode } = parsed.data;
+  const { courseSlug, couponCode, payerIdentification } = parsed.data;
 
   try {
     const course = await prisma.course.findUnique({ where: { slug: courseSlug } });
@@ -147,6 +153,11 @@ export async function POST(req: Request) {
       },
     });
 
+    const buyerProfile = await prisma.user.findUnique({
+      where: { id: user.id },
+      select: { firstName: true, lastName: true },
+    });
+
     const order = await createCheckoutOrder({
       externalReference,
       title: course.title,
@@ -154,6 +165,9 @@ export async function POST(req: Request) {
       amountCents: finalAmountCents,
       currency: course.currency || 'ARS',
       payerEmail: user.email,
+      payerFirstName: buyerProfile?.firstName || user.firstName,
+      payerLastName: buyerProfile?.lastName || user.lastName,
+      payerIdentification,
       courseSlug: course.slug,
     });
 

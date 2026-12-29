@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { prisma, isDatabaseConfigured } from '@/lib/db/prisma';
 import { registerSchema } from '@/lib/auth/schemas';
 import { hashPassword } from '@/lib/auth/password';
-import { sendTransactionalEmail, getAppBaseUrl } from '@/lib/auth/email';
+import { sendTransactionalEmail, getAppBaseUrl, renderBrandedEmailHtml } from '@/lib/auth/email';
 import { checkRateLimit } from '@/lib/security/rate-limit';
 import { verifySameOrigin } from '@/lib/security/csrf';
 import { extractClientIp, generateOpaqueToken, sha256Hex } from '@/lib/security/sanitize';
@@ -94,7 +94,15 @@ export async function POST(req: Request) {
       to: user.email,
       subject: 'Confirmá tu cuenta en Emanuel.P',
       text: `Hola ${user.firstName}, confirmá tu cuenta ingresando a: ${verifyUrl}`,
-      html: `<p>Hola ${user.firstName},</p><p>Confirmá tu cuenta en Emanuel.P haciendo clic en el siguiente enlace:</p><p><a href="${verifyUrl}">Confirmar mi cuenta</a></p>`,
+      html: renderBrandedEmailHtml({
+        heading: 'Confirmá tu cuenta',
+        greeting: `Hola ${user.firstName},`,
+        message:
+          'Gracias por registrarte en Emanuel.P. Para activar tu acceso a los cursos, ejercicios interactivos y el tutor socrático IA, confirmá tu correo electrónico.',
+        ctaLabel: 'Confirmar mi cuenta',
+        ctaUrl: verifyUrl,
+        note: 'Este enlace expira en 24 horas. Si no creaste esta cuenta, podés ignorar este correo.',
+      }),
       actionUrl: verifyUrl,
     });
 

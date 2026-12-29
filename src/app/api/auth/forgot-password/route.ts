@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { prisma, isDatabaseConfigured } from '@/lib/db/prisma';
 import { forgotPasswordSchema } from '@/lib/auth/schemas';
-import { sendTransactionalEmail, getAppBaseUrl } from '@/lib/auth/email';
+import { sendTransactionalEmail, getAppBaseUrl, renderBrandedEmailHtml } from '@/lib/auth/email';
 import { checkRateLimit } from '@/lib/security/rate-limit';
 import { verifySameOrigin } from '@/lib/security/csrf';
 import { extractClientIp, generateOpaqueToken, sha256Hex } from '@/lib/security/sanitize';
@@ -64,7 +64,15 @@ export async function POST(req: Request) {
       to: user.email,
       subject: 'Restablecer contraseña — Emanuel.P',
       text: `Para restablecer tu contraseña en Emanuel.P ingresá a: ${resetUrl} (válido por 1 hora).`,
-      html: `<p>Para restablecer tu contraseña en Emanuel.P hacé clic en el enlace:</p><p><a href="${resetUrl}">Restablecer contraseña</a></p><p>El enlace expira en 1 hora.</p>`,
+      html: renderBrandedEmailHtml({
+        heading: 'Restablecer contraseña',
+        greeting: `Hola ${user.firstName},`,
+        message:
+          'Recibimos una solicitud para cambiar la contraseña de tu cuenta en Emanuel.P. Hacé clic en el botón de abajo para elegir una nueva clave.',
+        ctaLabel: 'Crear nueva contraseña',
+        ctaUrl: resetUrl,
+        note: 'Este enlace expira en 1 hora. Si no solicitaste el cambio, podés ignorar este mensaje.',
+      }),
       actionUrl: resetUrl,
     });
 

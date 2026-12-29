@@ -15,6 +15,35 @@ function LoginFormInner() {
   const [password, setPassword] = React.useState('');
   const [loading, setLoading] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
+  const [resending, setResending] = React.useState(false);
+  const [resendNotice, setResendNotice] = React.useState<string | null>(null);
+
+  const needsVerification =
+    Boolean(error) && /confirm|verific/i.test(error || '');
+
+  const handleResendVerification = async () => {
+    if (!email.trim()) {
+      setResendNotice('Ingresá tu correo electrónico en el campo de abajo primero.');
+      return;
+    }
+    setResending(true);
+    setResendNotice(null);
+    try {
+      const res = await fetch('/api/auth/resend-verification', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: email.trim() }),
+      });
+      const data = await res.json();
+      setResendNotice(
+        data.message || data.error || 'No se pudo reenviar el correo de confirmación.'
+      );
+    } catch {
+      setResendNotice('Error de conexión al reenviar el correo.');
+    } finally {
+      setResending(false);
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -58,9 +87,28 @@ function LoginFormInner() {
         </div>
 
         {error && (
-          <div className="flex items-start gap-2.5 p-3.5 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-700 dark:text-rose-300 text-xs">
-            <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
-            <span>{error}</span>
+          <div className="space-y-2 p-3.5 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-700 dark:text-rose-300 text-xs">
+            <div className="flex items-start gap-2.5">
+              <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+              <span>{error}</span>
+            </div>
+            {needsVerification && (
+              <button
+                type="button"
+                disabled={resending}
+                onClick={() => void handleResendVerification()}
+                className="inline-flex items-center gap-1.5 font-extrabold underline underline-offset-2 hover:opacity-80 disabled:opacity-50"
+              >
+                {resending && <Loader2 className="h-3 w-3 animate-spin" />}
+                Reenviar correo de confirmación
+              </button>
+            )}
+          </div>
+        )}
+
+        {resendNotice && (
+          <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-700 dark:text-emerald-300 text-xs">
+            {resendNotice}
           </div>
         )}
 

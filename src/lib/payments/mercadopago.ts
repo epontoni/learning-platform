@@ -174,6 +174,9 @@ export async function createCheckoutOrder(input: {
   amountCents: number;
   currency?: string;
   payerEmail: string;
+  payerFirstName?: string;
+  payerLastName?: string;
+  payerIdentification?: { type: string; number: string };
   courseSlug: string;
 }): Promise<{ id: string; checkoutUrl: string; status?: string }> {
   const client = getMercadoPagoClient();
@@ -181,6 +184,7 @@ export async function createCheckoutOrder(input: {
   const baseUrl = getAppBaseUrl();
   const isHttps = baseUrl.startsWith('https://');
   const amountStr = (input.amountCents / 100).toFixed(2);
+  const integratorId = process.env.MERCADOPAGO_INTEGRATOR_ID?.trim();
 
   const response = await orderClient.create({
     body: {
@@ -192,6 +196,16 @@ export async function createCheckoutOrder(input: {
       description: input.title.slice(0, 250),
       payer: {
         email: input.payerEmail,
+        ...(input.payerFirstName?.trim() ? { first_name: input.payerFirstName.trim() } : {}),
+        ...(input.payerLastName?.trim() ? { last_name: input.payerLastName.trim() } : {}),
+        ...(input.payerIdentification?.type && input.payerIdentification?.number
+          ? {
+              identification: {
+                type: input.payerIdentification.type.trim().toUpperCase(),
+                number: input.payerIdentification.number.trim(),
+              },
+            }
+          : {}),
       },
       items: [
         {
@@ -203,6 +217,13 @@ export async function createCheckoutOrder(input: {
           category_id: 'learnings',
         },
       ],
+      ...(integratorId
+        ? {
+            integration_data: {
+              integrator_id: integratorId,
+            },
+          }
+        : {}),
       config: {
         statement_descriptor: 'EMANUEL.P',
         online: {
@@ -211,6 +232,10 @@ export async function createCheckoutOrder(input: {
           pending_url: `${baseUrl}/checkout/resultado?ref=${encodeURIComponent(input.externalReference)}`,
           failure_url: `${baseUrl}/checkout/resultado?ref=${encodeURIComponent(input.externalReference)}`,
           ...(isHttps ? { auto_return: 'approved' as const } : {}),
+          transaction_security: {
+            validation: 'on_fraud_risk',
+            liability_shift: 'required',
+          },
         },
       },
     },
@@ -306,7 +331,9 @@ export async function createMercadoPagoSubscription(input: {
   const preApproval = new PreApproval(client);
   const backUrlBase = getMercadoPagoPublicBackUrlBase();
   const transactionAmount = Number((input.amountCents / 100).toFixed(2));
-  const isTestToken = (process.env.MERCADOPAGO_ACCESS_TOKEN || '').startsWith('TEST-');
+  const isTestToken =
+    process.env.NODE_ENV !== 'production' ||
+    (process.env.MERCADOPAGO_ACCESS_TOKEN || '').startsWith('TEST-');
   const testPayerEmail = process.env.MERCADOPAGO_TEST_PAYER_EMAIL?.trim();
   const payerEmail = isTestToken && testPayerEmail ? testPayerEmail : input.payerEmail;
 

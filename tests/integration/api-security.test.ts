@@ -32,6 +32,7 @@ import {
 import { GET as mediaStreamGet } from '@/app/api/media/stream/[videoId]/route';
 import { checkCourseAccess } from '@/lib/auth/permissions';
 import { POST as loginPost } from '@/app/api/auth/login/route';
+import { POST as resendVerificationPost } from '@/app/api/auth/resend-verification/route';
 import { POST as chatPost } from '@/app/api/chat/route';
 import { GET as paymentStatusGet } from '@/app/api/payments/status/route';
 import { POST as paymentCheckoutPost } from '@/app/api/payments/checkout/route';
@@ -224,6 +225,32 @@ describe('API Route Security & Proxy Integration Tests', () => {
       })
     );
     expect(badBodyRes.status).toBe(400);
+
+    const resendCsrfRes = await resendVerificationPost(
+      new Request('http://localhost:3000/api/auth/resend-verification', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          host: 'localhost:3000',
+          origin: 'https://evil-attacker.example',
+        },
+        body: JSON.stringify({ email: 'a@b.com' }),
+      })
+    );
+    expect(resendCsrfRes.status).toBe(403);
+
+    const resendBadBodyRes = await resendVerificationPost(
+      new Request('http://localhost:3000/api/auth/resend-verification', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          host: 'localhost:3000',
+          origin: 'http://localhost:3000',
+        },
+        body: JSON.stringify({ email: 'not-an-email' }),
+      })
+    );
+    expect(resendBadBodyRes.status).toBe(400);
   });
 
   it('rejects empty messages in /api/chat and unverified webhooks cleanly', async () => {
