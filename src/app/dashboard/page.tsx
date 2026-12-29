@@ -2,8 +2,8 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { getCurrentUser } from '@/lib/auth/session';
 import { prisma, isDatabaseConfigured } from '@/lib/db/prisma';
-import { getCatalogCourses } from '@/lib/content/service';
 import { getUserActiveSubscriptionSummary } from '@/lib/payments/access';
+import { syncUserCertificates } from '@/lib/learning/certificates';
 import { generateLearningRecommendations } from '@/lib/learning/competencies';
 import {
   BookOpen,
@@ -15,7 +15,17 @@ import {
   AlertTriangle,
   Settings,
   Crown,
+  Download,
+  ExternalLink,
+  ShoppingBag,
 } from 'lucide-react';
+
+const ACCESS_TYPE_LABELS: Record<string, string> = {
+  ONE_TIME: 'Comprado · Permanente',
+  PROMOTIONAL: 'Promocional · Permanente',
+  SUBSCRIPTION: 'Suscripción',
+  FREE: 'Gratuito',
+};
 
 export default async function DashboardPage() {
   const user = await getCurrentUser();
@@ -23,21 +33,33 @@ export default async function DashboardPage() {
     redirect('/login?next=/dashboard');
   }
 
-  const catalog = await getCatalogCourses();
   const activeSubscription = isDatabaseConfigured()
     ? await getUserActiveSubscriptionSummary(user.id)
     : null;
 
   let enrollments: Array<{
+    courseId: string;
     courseSlug: string;
     courseTitle: string;
     accessType: string;
     status: string;
+    grantedAt: Date;
     entryPoint?: string;
     progressPercent: number;
     completedLessons: number;
     totalLessons: number;
   }> = [];
+  let certificates: Array<{
+    id: string;
+    code: string;
+    courseId: string;
+    courseSlug: string;
+    courseTitle: string;
+    totalLessons: number;
+    studyTimeMinutes: number;
+    issuedAt: Date;
+  }> = [];
+  let totalCompletedCount = 0;
   let competencies: Array<{
     id: string;
     title: string;
@@ -55,60 +77,70 @@ export default async function DashboardPage() {
     isCompleted: boolean;
     lastActivityAt: Date;
   }> = [];
-  let recommendations: Array<{ title: string; message: string; priority: 'high' | 'medium' | 'low' }> = [];
+  let recommendations: Array<{
+    title: string;
+    message: string;
+    priority: 'high' | 'medium' | 'low';
+  }> = [];
 
   if (isDatabaseConfigured()) {
     try {
-      const [dbEnrollments, dbProgress, dbCompetencies] = await Promise.all([
-        prisma.enrollment.findMany({
-          where: { userId: user.id, status: 'ACTIVE' },
-          include: {
-            course: {
-              include: {
-                units: {
-                  orderBy: { order: 'asc' },
-                  include: {
-                    lessons: {
-                      where: { status: 'PUBLISHED' },
-                      orderBy: { order: 'asc' },
-                      select: { id: true, slug: true },
+      const [dbEnrollments, dbCompletedProgress, dbRecentActivity, dbCompetencies, dbCertificates] =
+        await Promise.all([
+          prisma.enrollment.findMany({
+            where: { userId: user.id, status: 'ACTIVE' },
+            orderBy: { grantedAt: 'desc' },
+            include: {
+              course: {
+                include: {
+                  units: {
+                    orderBy: { order: 'asc' },
+                    include: {
+                      lessons: {
+                        where: { status: 'PUBLISHED' },
+                        orderBy: { order: 'asc' },
+                        select: { id: true, slug: true },
+                      },
                     },
                   },
                 },
               },
             },
-          },
-        }),
-        prisma.lessonProgress.findMany({
-          where: { userId: user.id },
-          include: {
-            lesson: {
-              include: {
-                unit: {
-                  include: {
-                    course: { select: { slug: true, title: true } },
+          }),
+          prisma.lessonProgress.findMany({
+            where: { userId: user.id, isCompleted: true },
+            select: { lessonId: true },
+          }),
+          prisma.lessonProgress.findMany({
+            where: { userId: user.id },
+            include: {
+              lesson: {
+                include: {
+                  unit: {
+                    include: {
+                      course: { select: { slug: true, title: true } },
+                    },
                   },
                 },
               },
             },
-          },
-          orderBy: { lastActivityAt: 'desc' },
-          take: 10,
-        }),
-        prisma.userCompetency.findMany({
-          where: { userId: user.id },
-          include: {
-            competency: {
-              include: { course: { select: { title: true, slug: true } } },
+            orderBy: { lastActivityAt: 'desc' },
+            take: 10,
+          }),
+          prisma.userCompetency.findMany({
+            where: { userId: user.id },
+            include: {
+              competency: {
+                include: { course: { select: { title: true, slug: true } } },
+              },
             },
-          },
-          orderBy: { masteryScore: 'asc' },
-        }),
-      ]);
+            orderBy: { masteryScore: 'asc' },
+          }),
+          syncUserCertificates(user.id),
+        ]);
 
-      const completedSet = new Set(
-        dbProgress.filter((p) => p.isCompleted).map((p) => p.lessonId)
-      );
+      const completedSet = new Set(dbCompletedProgress.map((p) => p.lessonId));
+      totalCompletedCount = completedSet.size;
 
       enrollments = dbEnrollments.map((enr) => {
         const allLessonIds = enr.course.units.flatMap((u) => u.lessons.map((l) => l.id));
@@ -117,10 +149,12 @@ export default async function DashboardPage() {
         const firstUnit = enr.course.units.find((u) => u.lessons.length > 0);
         const firstLesson = firstUnit?.lessons[0];
         return {
+          courseId: enr.course.id,
           courseSlug: enr.course.slug,
           courseTitle: enr.course.title,
           accessType: enr.accessType,
           status: enr.status,
+          grantedAt: enr.grantedAt,
           entryPoint:
             firstUnit && firstLesson
               ? `/cursos/${enr.course.slug}/${firstUnit.slug}/${firstLesson.slug}`
@@ -131,7 +165,18 @@ export default async function DashboardPage() {
         };
       });
 
-      recentActivity = dbProgress.map((p) => ({
+      certificates = dbCertificates.map((c) => ({
+        id: c.id,
+        code: c.code,
+        courseId: c.courseId,
+        courseSlug: c.course.slug,
+        courseTitle: c.courseTitle,
+        totalLessons: c.totalLessons,
+        studyTimeMinutes: c.studyTimeMinutes,
+        issuedAt: c.issuedAt,
+      }));
+
+      recentActivity = dbRecentActivity.map((p) => ({
         id: p.id,
         lessonTitle: p.lesson.title,
         courseSlug: p.lesson.unit.course.slug,
@@ -165,6 +210,11 @@ export default async function DashboardPage() {
     }
   }
 
+  const purchasedCourses = enrollments.filter(
+    (e) => e.accessType === 'ONE_TIME' || e.accessType === 'PROMOTIONAL'
+  );
+  const certByCourseId = new Map(certificates.map((c) => [c.courseId, c]));
+
   return (
     <div className="max-w-7xl mx-auto px-6 py-10 space-y-10">
       {/* Header */}
@@ -177,7 +227,7 @@ export default async function DashboardPage() {
             Hola, {user.firstName}
           </h1>
           <p className="text-xs text-[var(--text-muted)]">
-            Seguimiento real de cursos, competencias adquiridas y recomendaciones pedagógicas.
+            Seguimiento real de cursos comprados, certificados obtenidos, competencias y recomendaciones pedagógicas.
           </p>
         </div>
 
@@ -243,30 +293,172 @@ export default async function DashboardPage() {
         <div className="bg-[var(--bg-secondary)] border border-[var(--glass-border)] rounded-2xl p-5">
           <BookOpen className="h-5 w-5 text-[var(--accent)] mb-2" />
           <div className="text-2xl font-extrabold text-[var(--text-primary)]">{enrollments.length}</div>
-          <div className="text-xs text-[var(--text-muted)]">Cursos adquiridos / inscriptos</div>
+          <div className="text-xs text-[var(--text-muted)]">
+            Cursos activos {purchasedCourses.length > 0 ? `(${purchasedCourses.length} comprado${purchasedCourses.length === 1 ? '' : 's'})` : ''}
+          </div>
         </div>
         <div className="bg-[var(--bg-secondary)] border border-[var(--glass-border)] rounded-2xl p-5">
           <CheckCircle2 className="h-5 w-5 text-emerald-500 mb-2" />
-          <div className="text-2xl font-extrabold text-[var(--text-primary)]">
-            {recentActivity.filter((a) => a.isCompleted).length}
-          </div>
+          <div className="text-2xl font-extrabold text-[var(--text-primary)]">{totalCompletedCount}</div>
           <div className="text-xs text-[var(--text-muted)]">Lecciones completadas</div>
         </div>
         <div className="bg-[var(--bg-secondary)] border border-[var(--glass-border)] rounded-2xl p-5">
           <Award className="h-5 w-5 text-amber-500 mb-2" />
+          <div className="text-2xl font-extrabold text-[var(--text-primary)]">{certificates.length}</div>
+          <div className="text-xs text-[var(--text-muted)]">Certificados obtenidos</div>
+        </div>
+        <div className="bg-[var(--bg-secondary)] border border-[var(--glass-border)] rounded-2xl p-5">
+          <Sparkles className="h-5 w-5 text-violet-500 mb-2" />
           <div className="text-2xl font-extrabold text-[var(--text-primary)]">
             {competencies.filter((c) => c.masteryScore >= 75).length}
           </div>
           <div className="text-xs text-[var(--text-muted)]">Competencias dominadas</div>
         </div>
-        <div className="bg-[var(--bg-secondary)] border border-[var(--glass-border)] rounded-2xl p-5">
-          <Sparkles className="h-5 w-5 text-violet-500 mb-2" />
-          <div className="text-2xl font-extrabold text-[var(--text-primary)]">
-            {recommendations.length}
-          </div>
-          <div className="text-xs text-[var(--text-muted)]">Recomendaciones activas</div>
-        </div>
       </div>
+
+      {/* Purchased Courses (Permanent Access) */}
+      {purchasedCourses.length > 0 && (
+        <section className="space-y-4">
+          <div className="flex items-center gap-2">
+            <ShoppingBag className="h-5 w-5 text-emerald-500" />
+            <h2 className="text-lg font-extrabold text-[var(--text-primary)]">
+              Mis cursos comprados (acceso permanente)
+            </h2>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {purchasedCourses.map((enr) => {
+              const cert = certByCourseId.get(enr.courseId);
+              return (
+                <div
+                  key={`purchased-${enr.courseId}`}
+                  className="bg-emerald-500/5 border border-emerald-500/30 rounded-2xl p-5 flex flex-col justify-between gap-4"
+                >
+                  <div className="space-y-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="inline-flex items-center gap-1 text-[10px] px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-extrabold">
+                        <CheckCircle2 className="h-3 w-3" />
+                        {ACCESS_TYPE_LABELS[enr.accessType] || 'Comprado · Permanente'}
+                      </span>
+                      <span className="text-[10px] text-[var(--text-muted)]">
+                        Adquirido el {new Date(enr.grantedAt).toLocaleDateString('es-AR')}
+                      </span>
+                    </div>
+                    <h3 className="text-base font-extrabold text-[var(--text-primary)]">
+                      {enr.courseTitle}
+                    </h3>
+                    <div className="h-2 w-full bg-[var(--bg-tertiary)] rounded-full overflow-hidden">
+                      <div
+                        className="h-full bg-emerald-500 rounded-full"
+                        style={{ width: `${enr.progressPercent}%` }}
+                      />
+                    </div>
+                    <div className="text-[11px] text-[var(--text-muted)]">
+                      {enr.completedLessons}/{enr.totalLessons} lecciones ({enr.progressPercent}%)
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Link
+                      href={enr.entryPoint || `/cursos/${enr.courseSlug}`}
+                      className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold"
+                    >
+                      {enr.progressPercent >= 100 ? 'Repasar curso' : 'Continuar'}
+                    </Link>
+                    {cert && (
+                      <a
+                        href={`/api/certificates/${cert.id}/download`}
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-amber-500/40 bg-amber-500/15 text-amber-800 dark:text-amber-200 text-xs font-extrabold hover:bg-amber-500/25"
+                      >
+                        <Download className="h-3.5 w-3.5" />
+                        Descargar certificado
+                      </a>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
+      {/* Certificates Section */}
+      <section id="certificados" className="space-y-4">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="text-lg font-extrabold text-[var(--text-primary)] flex items-center gap-2">
+            <Award className="h-5 w-5 text-amber-500" />
+            Mis certificados
+          </h2>
+          {certificates.length > 0 && (
+            <span className="text-xs font-bold text-amber-700 dark:text-amber-300">
+              {certificates.length} {certificates.length === 1 ? 'certificado' : 'certificados'}
+            </span>
+          )}
+        </div>
+
+        {certificates.length === 0 ? (
+          <div className="bg-[var(--bg-secondary)] border border-dashed border-[var(--glass-border)] rounded-2xl p-6 flex flex-wrap items-center justify-between gap-3">
+            <div className="space-y-1">
+              <p className="text-sm font-bold text-[var(--text-primary)]">
+                Todavía no tenés certificados emitidos.
+              </p>
+              <p className="text-xs text-[var(--text-muted)]">
+                Completá el 100% de las lecciones de cualquier curso para desbloquear tu certificado descargable en PDF con código verificable.
+              </p>
+            </div>
+            <Link
+              href="/explorar"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[var(--accent)] text-white text-xs font-bold shrink-0"
+            >
+              Ver cursos
+              <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            {certificates.map((cert) => (
+              <div
+                key={cert.id}
+                className="bg-gradient-to-br from-amber-500/10 via-[var(--bg-secondary)] to-[var(--bg-secondary)] border border-amber-500/40 rounded-2xl p-5 flex flex-col justify-between gap-4"
+              >
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1 text-[10px] font-extrabold uppercase px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-800 dark:text-amber-200">
+                      <Award className="h-3 w-3" />
+                      Completado 100%
+                    </span>
+                    <span className="text-[10px] font-mono font-bold text-[var(--text-muted)]">
+                      {cert.code}
+                    </span>
+                  </div>
+                  <h3 className="text-sm font-extrabold text-[var(--text-primary)]">
+                    {cert.courseTitle}
+                  </h3>
+                  <p className="text-[11px] text-[var(--text-muted)]">
+                    {cert.totalLessons} lecciones · Emitido el{' '}
+                    {new Date(cert.issuedAt).toLocaleDateString('es-AR')}
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <a
+                    href={`/api/certificates/${cert.id}/download`}
+                    className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-white text-xs font-extrabold transition-all"
+                  >
+                    <Download className="h-3.5 w-3.5" />
+                    Descargar PDF
+                  </a>
+                  <Link
+                    href={`/certificados/${cert.code}`}
+                    title="Abrir página pública de verificación"
+                    className="inline-flex items-center justify-center gap-1 px-3 py-2 rounded-xl border border-[var(--glass-border)] bg-[var(--bg-primary)] text-xs font-bold hover:border-amber-500"
+                  >
+                    <ExternalLink className="h-3.5 w-3.5" />
+                    Verificar
+                  </Link>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
 
       {/* Recommendations */}
       {recommendations.length > 0 && (
@@ -296,7 +488,7 @@ export default async function DashboardPage() {
         </section>
       )}
 
-      {/* Enrolled Courses & Competencies */}
+      {/* Enrolled Courses & Recent Activity */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
         <div className="lg:col-span-2 space-y-4">
           <div className="flex items-center justify-between">
@@ -320,38 +512,61 @@ export default async function DashboardPage() {
             </div>
           ) : (
             <div className="space-y-3">
-              {enrollments.map((enr) => (
-                <div
-                  key={enr.courseSlug}
-                  className="bg-[var(--bg-secondary)] border border-[var(--glass-border)] rounded-2xl p-5 flex items-center justify-between gap-4"
-                >
-                  <div className="space-y-2 flex-1">
-                    <div className="flex items-center gap-2">
-                      <span className="text-sm font-extrabold text-[var(--text-primary)]">
-                        {enr.courseTitle}
-                      </span>
-                      <span className="text-[10px] px-2 py-0.5 rounded-full bg-[var(--bg-tertiary)] text-[var(--text-muted)] font-bold">
-                        {enr.accessType}
-                      </span>
+              {enrollments.map((enr) => {
+                const cert = certByCourseId.get(enr.courseId);
+                return (
+                  <div
+                    key={enr.courseSlug}
+                    className="bg-[var(--bg-secondary)] border border-[var(--glass-border)] rounded-2xl p-5 flex flex-wrap items-center justify-between gap-4"
+                  >
+                    <div className="space-y-2 flex-1 min-w-[200px]">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-sm font-extrabold text-[var(--text-primary)]">
+                          {enr.courseTitle}
+                        </span>
+                        <span
+                          className={`text-[10px] px-2 py-0.5 rounded-full font-bold ${
+                            enr.accessType === 'ONE_TIME' || enr.accessType === 'PROMOTIONAL'
+                              ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                              : enr.accessType === 'SUBSCRIPTION'
+                                ? 'bg-amber-500/15 text-amber-800 dark:text-amber-200'
+                                : 'bg-[var(--bg-tertiary)] text-[var(--text-muted)]'
+                          }`}
+                        >
+                          {ACCESS_TYPE_LABELS[enr.accessType] || enr.accessType}
+                        </span>
+                      </div>
+                      <div className="h-2 w-full bg-[var(--bg-tertiary)] rounded-full overflow-hidden">
+                        <div
+                          className="h-full bg-[var(--accent)] rounded-full"
+                          style={{ width: `${enr.progressPercent}%` }}
+                        />
+                      </div>
+                      <div className="text-[11px] text-[var(--text-muted)]">
+                        {enr.completedLessons}/{enr.totalLessons} lecciones ({enr.progressPercent}%)
+                      </div>
                     </div>
-                    <div className="h-2 w-full bg-[var(--bg-tertiary)] rounded-full overflow-hidden">
-                      <div
-                        className="h-full bg-[var(--accent)] rounded-full"
-                        style={{ width: `${enr.progressPercent}%` }}
-                      />
-                    </div>
-                    <div className="text-[11px] text-[var(--text-muted)]">
-                      {enr.completedLessons}/{enr.totalLessons} lecciones ({enr.progressPercent}%)
+                    <div className="flex items-center gap-2 shrink-0">
+                      {cert && (
+                        <a
+                          href={`/api/certificates/${cert.id}/download`}
+                          title="Descargar certificado en PDF"
+                          className="inline-flex items-center gap-1 px-3 py-2 rounded-xl border border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300 text-xs font-bold"
+                        >
+                          <Award className="h-3.5 w-3.5" />
+                          PDF
+                        </a>
+                      )}
+                      <Link
+                        href={enr.entryPoint || `/cursos/${enr.courseSlug}`}
+                        className="px-4 py-2 rounded-xl bg-[var(--accent)] text-white text-xs font-bold"
+                      >
+                        {enr.progressPercent >= 100 ? 'Repasar' : 'Continuar'}
+                      </Link>
                     </div>
                   </div>
-                  <Link
-                    href={enr.entryPoint || `/cursos/${enr.courseSlug}`}
-                    className="px-4 py-2 rounded-xl bg-[var(--accent)] text-white text-xs font-bold shrink-0"
-                  >
-                    Continuar
-                  </Link>
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </div>
@@ -419,7 +634,7 @@ export default async function DashboardPage() {
                 <div className="flex justify-between text-[10px] text-[var(--text-muted)]">
                   <span>Dominio: {comp.masteryScore}%</span>
                   <span>
-                    Autónomos: {comp.independentSuccessCount} / {comp.attemptsCount}
+                    Autónomos: {comp.independentSuccessCount}/{comp.attemptsCount}
                   </span>
                 </div>
               </div>
@@ -427,31 +642,6 @@ export default async function DashboardPage() {
           </div>
         </section>
       )}
-
-      {/* Available Catalog Preview */}
-      <section className="space-y-4">
-        <h2 className="text-lg font-extrabold text-[var(--text-primary)]">
-          Cursos disponibles en el catálogo
-        </h2>
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {catalog
-            .filter((c) => c.active)
-            .slice(0, 6)
-            .map((course) => (
-              <Link
-                key={course.slug}
-                href={`/cursos/${course.slug}`}
-                className="bg-[var(--bg-secondary)] border border-[var(--glass-border)] rounded-2xl p-5 hover:border-[var(--accent)]/40 transition-all space-y-2"
-              >
-                <span className="text-[10px] font-bold uppercase text-[var(--text-muted)]">
-                  {course.category} • {course.totalLessons} lecciones
-                </span>
-                <div className="text-sm font-extrabold text-[var(--text-primary)]">{course.title}</div>
-                <p className="text-xs text-[var(--text-secondary)] line-clamp-2">{course.description}</p>
-              </Link>
-            ))}
-        </div>
-      </section>
     </div>
   );
 }

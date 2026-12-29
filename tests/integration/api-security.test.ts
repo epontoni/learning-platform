@@ -50,6 +50,7 @@ import {
   DELETE as adminAnnouncementsDelete,
 } from '@/app/api/admin/announcements/route';
 import { PATCH as adminSubscriptionsPatch } from '@/app/api/admin/subscriptions/route';
+import { GET as certificateDownloadGet } from '@/app/api/certificates/[id]/download/route';
 import { POST as chatPost } from '@/app/api/chat/route';
 import { GET as paymentStatusGet } from '@/app/api/payments/status/route';
 import { POST as paymentCheckoutPost } from '@/app/api/payments/checkout/route';
@@ -307,6 +308,15 @@ describe('API Route Security & Proxy Integration Tests', () => {
         )
       ).status
     ).toBe(403);
+
+    expect(
+      (
+        await certificateDownloadGet(
+          new Request('http://localhost:3000/api/certificates/cert-1/download'),
+          { params: Promise.resolve({ id: 'cert-1' }) }
+        )
+      ).status
+    ).toBe(401);
 
     const videosGetRes = await adminVideosGet(
       new Request('http://localhost:3000/api/admin/videos?courseId=course-1')

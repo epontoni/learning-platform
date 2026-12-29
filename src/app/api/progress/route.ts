@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { prisma, isDatabaseConfigured } from '@/lib/db/prisma';
 import { getCurrentUser } from '@/lib/auth/session';
 import { verifySameOrigin } from '@/lib/security/csrf';
+import { ensureCourseCertificateIfCompleted } from '@/lib/learning/certificates';
 
 const progressSchema = z.object({
   courseSlug: z.string().min(1),
@@ -148,5 +149,13 @@ export async function POST(req: Request) {
     });
   }
 
-  return NextResponse.json({ ok: true, persisted: true });
+  let certificateCode: string | null = null;
+  if (data.isCompleted === true) {
+    const issued = await ensureCourseCertificateIfCompleted(user.id, lesson.unit.courseId).catch(
+      () => null
+    );
+    certificateCode = issued?.code ?? null;
+  }
+
+  return NextResponse.json({ ok: true, persisted: true, certificateCode });
 }

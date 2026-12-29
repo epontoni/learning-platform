@@ -178,6 +178,7 @@ model User {
   subscriptions       Subscription[]
   authoredCourses     CourseAuthor[]
   uploadedVideos      LessonVideo[]               @relation("VideoUploader")
+  certificates        Certificate[]
   auditLogs           AuditLog[]                  @relation("AuditActor")
 
   @@index([role, status])
@@ -280,6 +281,7 @@ model Course {
   authors            CourseAuthor[]
   categories         CourseCategory[]
   videos             LessonVideo[]
+  certificates       Certificate[]
 
   @@index([status, accessMode])
   @@index([category])
@@ -823,4 +825,22 @@ model SiteAnnouncement {
   updatedAt   DateTime  @updatedAt
 
   @@index([isActive, startsAt, endsAt])
+}
+
+model Certificate {
+  id               String   @id @default(cuid())
+  code             String   @unique
+  userId           String
+  courseId         String
+  studentName      String
+  courseTitle      String
+  totalLessons     Int
+  studyTimeMinutes Int      @default(0)
+  issuedAt         DateTime @default(now())
+
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  course Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, courseId])
+  @@index([userId, issuedAt])
 }
