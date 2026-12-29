@@ -1365,22 +1365,29 @@ export function AdminDashboardClient({ role }: { role: 'ADMIN' | 'TEACHER' }) {
                         }
                         className="px-3 py-2 rounded-xl border border-[var(--glass-border)] bg-[var(--bg-primary)] text-xs font-bold"
                       >
-                        <option value="FREE">FREE (Gratuito)</option>
-                        <option value="ONE_TIME">ONE_TIME (Pago único)</option>
-                        <option value="SUBSCRIPTION">SUBSCRIPTION (Suscripción)</option>
-                        <option value="FREE_OR_SUBSCRIPTION">FREE_OR_SUBSCRIPTION</option>
+                        <option value="FREE">Gratuito</option>
+                        <option value="ONE_TIME">Compra única (acceso permanente)</option>
+                        <option value="SUBSCRIPTION">Suscripción (o compra única si tiene precio)</option>
+                        <option value="FREE_OR_SUBSCRIPTION">Suscripción o compra única (permanente)</option>
                       </select>
                       {cAccessMode !== 'FREE' && (
-                        <label className="flex items-center gap-2 text-xs font-bold">
-                          Precio (ARS):
-                          <input
-                            type="number"
-                            min={0}
-                            value={cPriceARS}
-                            onChange={(e) => setCPriceARS(Number(e.target.value) || 0)}
-                            className="w-28 px-2 py-1.5 rounded-lg border border-[var(--glass-border)] bg-[var(--bg-primary)] font-mono"
-                          />
-                        </label>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <label className="flex items-center gap-2 text-xs font-bold">
+                            Precio compra única (ARS):
+                            <input
+                              type="number"
+                              min={0}
+                              value={cPriceARS}
+                              onChange={(e) => setCPriceARS(Number(e.target.value) || 0)}
+                              className="w-28 px-2 py-1.5 rounded-lg border border-[var(--glass-border)] bg-[var(--bg-primary)] font-mono"
+                            />
+                          </label>
+                          <span className="text-[10px] text-[var(--text-muted)] max-w-[260px]">
+                            {cAccessMode === 'ONE_TIME'
+                              ? 'Definí el precio del curso para habilitar la compra individual (acceso para siempre).'
+                              : 'Opcional: si ponés un precio > 0, además de estar en la suscripción se puede comprar para siempre.'}
+                          </span>
+                        </div>
                       )}
                     </div>
                     <button
@@ -1522,7 +1529,7 @@ export function AdminDashboardClient({ role }: { role: 'ADMIN' | 'TEACHER' }) {
                               <option value="ARCHIVED">ARCHIVED</option>
                             </select>
                           </td>
-                          <td className="p-3">
+                          <td className="p-3 space-y-1">
                             <select
                               value={c.accessMode}
                               onChange={(e) =>
@@ -1530,11 +1537,28 @@ export function AdminDashboardClient({ role }: { role: 'ADMIN' | 'TEACHER' }) {
                               }
                               className="px-2 py-1 rounded border border-[var(--glass-border)] bg-[var(--bg-primary)]"
                             >
-                              <option value="FREE">FREE</option>
-                              <option value="ONE_TIME">ONE_TIME</option>
-                              <option value="SUBSCRIPTION">SUBSCRIPTION</option>
-                              <option value="FREE_OR_SUBSCRIPTION">FREE_OR_SUBSCRIPTION</option>
+                              <option value="FREE">Gratuito</option>
+                              <option value="ONE_TIME">Compra única</option>
+                              <option value="SUBSCRIPTION">Suscripción</option>
+                              <option value="FREE_OR_SUBSCRIPTION">Susc. o Compra</option>
                             </select>
+                            {c.accessMode !== 'FREE' && (
+                              <div className="text-[10px] font-semibold">
+                                {c.priceCents > 0 ? (
+                                  <span className="text-emerald-600 dark:text-emerald-400">
+                                    {formatARS(c.priceCents)} (permanente)
+                                  </span>
+                                ) : c.accessMode === 'ONE_TIME' ? (
+                                  <span className="text-amber-600 dark:text-amber-400">
+                                    Sin precio · editar curso
+                                  </span>
+                                ) : (
+                                  <span className="text-[var(--text-muted)]">
+                                    Solo suscripción
+                                  </span>
+                                )}
+                              </div>
+                            )}
                           </td>
                           <td className="p-3">
                             <div className="flex items-center justify-end gap-1.5">

@@ -180,6 +180,8 @@ export function CourseCheckoutButton({
         ) : (alreadyEnrolled && accessReason === 'SUBSCRIPTION') ||
           (!alreadyEnrolled && isSubscriptionOnly) ? (
           <Crown className="h-4 w-4" />
+        ) : alreadyEnrolled && accessReason === 'ENROLLED' ? (
+          <CheckCircle2 className="h-4 w-4" />
         ) : !isFree && !isUnpricedOneTime && !alreadyEnrolled ? (
           <ShoppingCart className="h-4 w-4" />
         ) : null}
@@ -195,6 +197,11 @@ export function CourseCheckoutButton({
                   : `Comprar con Mercado Pago — ${formatPrice(displayAmount)}`}
         </span>
       </button>
+      {!alreadyEnrolled && !isFree && !isSubscriptionOnly && !isUnpricedOneTime && (
+        <p className="text-[10px] text-center text-[var(--text-muted)] font-medium">
+          Sin suscripción · Disponible siempre en tu cuenta
+        </p>
+      )}
     </div>
   );
 }

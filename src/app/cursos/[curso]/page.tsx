@@ -26,11 +26,13 @@ export default async function CourseOverviewPage({
   const accessModeLabel =
     detail.accessMode === 'FREE'
       ? 'Acceso gratuito'
-      : detail.accessMode === 'SUBSCRIPTION'
-        ? 'Exclusivo por suscripción'
-        : detail.accessMode === 'ONE_TIME'
-          ? 'Pago único'
-          : 'Suscripción o pago único';
+      : detail.accessMode === 'ONE_TIME'
+        ? 'Compra única · Acceso permanente'
+        : detail.priceCents > 0
+          ? 'Suscripción o compra única (permanente)'
+          : detail.accessMode === 'SUBSCRIPTION'
+            ? 'Exclusivo por suscripción'
+            : 'Incluido con suscripción';
 
   const priceLabel =
     detail.accessMode === 'FREE'
@@ -100,7 +102,9 @@ export default async function CourseOverviewPage({
           className={`rounded-2xl p-5 space-y-4 border ${
             access.reason === 'SUBSCRIPTION'
               ? 'bg-amber-500/10 border-amber-500/40'
-              : 'bg-[var(--bg-primary)] border-[var(--glass-border)]'
+              : access.reason === 'ENROLLED'
+                ? 'bg-emerald-500/10 border-emerald-500/35'
+                : 'bg-[var(--bg-primary)] border-[var(--glass-border)]'
           }`}
         >
           <div>
@@ -110,18 +114,21 @@ export default async function CourseOverviewPage({
                 <Crown className="h-3.5 w-3.5" />
                 <span>Incluido en tu suscripción</span>
               </div>
+            ) : access.reason === 'ENROLLED' ? (
+              <div className="mt-1.5 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/20 text-emerald-800 dark:text-emerald-200 text-xs font-extrabold">
+                <CheckCircle2 className="h-3.5 w-3.5" />
+                <span>Curso adquirido · Acceso permanente</span>
+              </div>
             ) : (
               <>
                 <div className="text-2xl font-extrabold text-[var(--text-primary)] mt-1">
                   {priceLabel}
                 </div>
-                {detail.priceCents > 0 &&
-                  (detail.accessMode === 'SUBSCRIPTION' ||
-                    detail.accessMode === 'FREE_OR_SUBSCRIPTION') && (
-                    <div className="text-[11px] font-semibold text-[var(--accent)] mt-0.5">
-                      o incluido en tu suscripción
-                    </div>
-                  )}
+                {detail.accessMode !== 'FREE' && detail.priceCents > 0 && (
+                  <div className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 mt-0.5">
+                    Pago único · Acceso permanente (disponible siempre)
+                  </div>
+                )}
               </>
             )}
           </div>
@@ -135,14 +142,23 @@ export default async function CourseOverviewPage({
             accessReason={access.reason}
             entryPoint={detail.entryPoint}
           />
-          {access.reason !== 'SUBSCRIPTION' &&
+          {!alreadyEnrolled &&
+          detail.priceCents > 0 &&
           (detail.accessMode === 'SUBSCRIPTION' || detail.accessMode === 'FREE_OR_SUBSCRIPTION') ? (
-            <Link
-              href="/planes"
-              className="block text-center text-xs font-bold text-[var(--accent)] hover:underline"
-            >
-              Ver planes de suscripción →
-            </Link>
+            <div className="space-y-2.5 pt-1">
+              <div className="flex items-center gap-2 text-[10px] font-bold uppercase text-[var(--text-muted)]">
+                <span className="h-px flex-1 bg-[var(--glass-border)]" />
+                <span>o</span>
+                <span className="h-px flex-1 bg-[var(--glass-border)]" />
+              </div>
+              <Link
+                href="/planes"
+                className="w-full py-2.5 px-4 rounded-xl border border-amber-500/40 bg-amber-500/10 hover:bg-amber-500/20 text-amber-800 dark:text-amber-200 text-xs font-extrabold flex items-center justify-center gap-1.5 transition-all"
+              >
+                <Crown className="h-3.5 w-3.5 text-amber-500" />
+                <span>Suscribirme y acceder a todo el catálogo →</span>
+              </Link>
+            </div>
           ) : null}
         </div>
       </div>

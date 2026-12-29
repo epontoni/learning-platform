@@ -110,16 +110,24 @@ export default async function Home() {
                       }`}
                     >
                       <Crown className="h-2.5 w-2.5" />
-                      {isSubscriber ? 'Incluido en tu plan' : 'Suscripción'}
+                      {isSubscriber
+                        ? 'Incluido en tu plan'
+                        : course.priceCents > 0
+                          ? `Suscripción · o ${new Intl.NumberFormat('es-AR', {
+                              style: 'currency',
+                              currency: course.currency || 'ARS',
+                              maximumFractionDigits: 0,
+                            }).format(course.priceCents / 100)}`
+                          : 'Suscripción'}
                     </span>
                   ) : course.accessMode === 'ONE_TIME' ? (
                     <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[var(--border)] text-[var(--accent)]">
                       {course.priceCents > 0
-                        ? new Intl.NumberFormat('es-AR', {
+                        ? `${new Intl.NumberFormat('es-AR', {
                             style: 'currency',
                             currency: course.currency || 'ARS',
                             maximumFractionDigits: 0,
-                          }).format(course.priceCents / 100)
+                          }).format(course.priceCents / 100)} · Permanente`
                         : 'Pago único'}
                     </span>
                   ) : (
