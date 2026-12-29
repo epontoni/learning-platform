@@ -69,7 +69,7 @@ export default async function CertificateVerifyPage({
           {cert.studentName}
         </h1>
         <p className="text-sm text-[var(--text-secondary)] max-w-lg mx-auto">
-          Por haber completado satisfactoriamente el 100% del curso universitario{' '}
+          Por haber completado satisfactoriamente el 100% del curso{' '}
           <strong className="text-[var(--text-primary)]">{cert.courseTitle}</strong>.
         </p>
 

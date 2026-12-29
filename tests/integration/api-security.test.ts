@@ -51,6 +51,10 @@ import {
 } from '@/app/api/admin/announcements/route';
 import { PATCH as adminSubscriptionsPatch } from '@/app/api/admin/subscriptions/route';
 import { GET as certificateDownloadGet } from '@/app/api/certificates/[id]/download/route';
+import {
+  GET as certSettingsGet,
+  PUT as certSettingsPut,
+} from '@/app/api/admin/certificate-settings/route';
 import { POST as chatPost } from '@/app/api/chat/route';
 import { GET as paymentStatusGet } from '@/app/api/payments/status/route';
 import { POST as paymentCheckoutPost } from '@/app/api/payments/checkout/route';
@@ -317,6 +321,34 @@ describe('API Route Security & Proxy Integration Tests', () => {
         )
       ).status
     ).toBe(401);
+
+    expect((await certSettingsGet()).status).toBe(401);
+    expect(
+      (
+        await certSettingsPut(
+          new Request('http://localhost:3000/api/admin/certificate-settings', {
+            method: 'PUT',
+            headers: sameOriginHeaders,
+            body: JSON.stringify({ directorName: 'Dir' }),
+          })
+        )
+      ).status
+    ).toBe(401);
+    expect(
+      (
+        await certSettingsPut(
+          new Request('http://localhost:3000/api/admin/certificate-settings', {
+            method: 'PUT',
+            headers: {
+              'Content-Type': 'application/json',
+              host: 'localhost:3000',
+              origin: 'https://evil-attacker.example',
+            },
+            body: JSON.stringify({ directorName: 'Dir' }),
+          })
+        )
+      ).status
+    ).toBe(403);
 
     const videosGetRes = await adminVideosGet(
       new Request('http://localhost:3000/api/admin/videos?courseId=course-1')

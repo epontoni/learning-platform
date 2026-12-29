@@ -18,16 +18,34 @@ export default async function PerfilPage() {
   }
 
   let initialSubscription: ProfileSubscription | null = null;
+  let initialDirectorSignature: {
+    directorName: string;
+    directorTitle: string;
+    directorSignatureUrl: string | null;
+  } | null = null;
+
   if (isDatabaseConfigured()) {
     try {
       const now = new Date();
-      const effectiveSub = await prisma.subscription.findFirst({
-        where: getEffectiveSubscriptionWhere(user.id, now),
-        orderBy: [{ status: 'asc' }, { currentPeriodEnd: 'desc' }],
-        include: {
-          plan: { select: { name: true, billingInterval: true, priceCents: true } },
-        },
-      });
+      const [effectiveSub, certSettings] = await Promise.all([
+        prisma.subscription.findFirst({
+          where: getEffectiveSubscriptionWhere(user.id, now),
+          orderBy: [{ status: 'asc' }, { currentPeriodEnd: 'desc' }],
+          include: {
+            plan: { select: { name: true, billingInterval: true, priceCents: true } },
+          },
+        }),
+        user.role === 'ADMIN'
+          ? prisma.certificateSettings.findUnique({ where: { id: 'default' } })
+          : Promise.resolve(null),
+      ]);
+      if (user.role === 'ADMIN') {
+        initialDirectorSignature = {
+          directorName: certSettings?.directorName ?? 'Prof. Emanuel Pontoni',
+          directorTitle: certSettings?.directorTitle ?? 'Dirección Académica · Emanuel.P',
+          directorSignatureUrl: certSettings?.directorSignatureUrl ?? null,
+        };
+      }
       const sub =
         effectiveSub ??
         (await prisma.subscription.findFirst({
@@ -88,6 +106,7 @@ export default async function PerfilPage() {
           role: user.role,
         }}
         initialSubscription={initialSubscription}
+        initialDirectorSignature={initialDirectorSignature}
       />
     </div>
   );

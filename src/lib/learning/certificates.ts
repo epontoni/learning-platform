@@ -1,10 +1,82 @@
 import crypto from 'crypto';
-import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
+import { PDFDocument, StandardFonts, rgb, type PDFImage } from 'pdf-lib';
 import { prisma, isDatabaseConfigured } from '@/lib/db/prisma';
+
+const MAX_SIGNATURE_BYTES = 512 * 1024; // 512 KB
 
 export function generateCertificateCode(now: Date = new Date()): string {
   const randomHex = crypto.randomBytes(4).toString('hex').toUpperCase();
-  return `EP-${now.getFullYear()}-${randomHex}`;
+  return `CERT-${now.getFullYear()}-${randomHex}`;
+}
+
+/**
+ * Validates that a signature data URL is a genuine PNG or JPEG image <= 512 KB.
+ */
+export function validateSignatureDataUrl(
+  raw: string | null | undefined
+): { ok: true; dataUrl: string | null } | { ok: false; error: string } {
+  if (raw === undefined || raw === null || raw.trim() === '') {
+    return { ok: true, dataUrl: null };
+  }
+  const trimmed = raw.trim();
+  const isPng = trimmed.startsWith('data:image/png;base64,');
+  const isJpg = trimmed.startsWith('data:image/jpeg;base64,');
+  if (!isPng && !isJpg) {
+    return {
+      ok: false,
+      error: 'Solo se admiten imágenes PNG o JPG (máx. 500 KB).',
+    };
+  }
+  const base64 = trimmed.slice(trimmed.indexOf(',') + 1);
+  let bytes: Buffer;
+  try {
+    bytes = Buffer.from(base64, 'base64');
+  } catch {
+    return { ok: false, error: 'Imagen de firma inválida.' };
+  }
+  if (bytes.length === 0 || bytes.length > MAX_SIGNATURE_BYTES) {
+    return {
+      ok: false,
+      error: 'La imagen de la firma supera el tamaño máximo permitido (500 KB).',
+    };
+  }
+  if (isPng) {
+    const validMagic =
+      bytes.length >= 4 &&
+      bytes[0] === 0x89 &&
+      bytes[1] === 0x50 &&
+      bytes[2] === 0x4e &&
+      bytes[3] === 0x47;
+    if (!validMagic) {
+      return { ok: false, error: 'El archivo no es un PNG válido.' };
+    }
+  } else {
+    const validMagic =
+      bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
+    if (!validMagic) {
+      return { ok: false, error: 'El archivo no es un JPG válido.' };
+    }
+  }
+  return { ok: true, dataUrl: trimmed };
+}
+
+async function embedSignatureImage(
+  pdfDoc: PDFDocument,
+  dataUrl?: string | null
+): Promise<PDFImage | null> {
+  if (!dataUrl) return null;
+  const check = validateSignatureDataUrl(dataUrl);
+  if (!check.ok || !check.dataUrl) return null;
+  const base64 = check.dataUrl.slice(check.dataUrl.indexOf(',') + 1);
+  const bytes = Buffer.from(base64, 'base64');
+  try {
+    if (check.dataUrl.startsWith('data:image/png;base64,')) {
+      return await pdfDoc.embedPng(bytes);
+    }
+    return await pdfDoc.embedJpg(bytes);
+  } catch {
+    return null;
+  }
 }
 
 /**
@@ -158,6 +230,12 @@ export async function renderCertificatePdf(input: {
   studyTimeMinutes: number;
   issuedAt: Date;
   verifyUrl: string;
+  directorName?: string;
+  directorTitle?: string;
+  directorSignatureUrl?: string | null;
+  authorName?: string | null;
+  authorTitle?: string | null;
+  authorSignatureUrl?: string | null;
 }): Promise<Uint8Array> {
   const pdfDoc = await PDFDocument.create();
   const page = pdfDoc.addPage([841.89, 595.28]); // A4 landscape
@@ -238,10 +316,10 @@ export async function renderCertificatePdf(input: {
   };
 
   // Header brand
-  drawCentered('EMANUEL.P', height - 88, fontSansBold, 22, navy);
+  drawCentered('EMANUEL.P', height - 86, fontSansBold, 22, navy);
   drawCentered(
-    'PLATAFORMA UNIVERSITARIA DE APRENDIZAJE MATEMÁTICO',
-    height - 108,
+    'PLATAFORMA DE APRENDIZAJE',
+    height - 106,
     fontSansBold,
     9,
     gold
@@ -249,32 +327,32 @@ export async function renderCertificatePdf(input: {
 
   // Decorative divider
   page.drawLine({
-    start: { x: width / 2 - 140, y: height - 124 },
-    end: { x: width / 2 + 140, y: height - 124 },
+    start: { x: width / 2 - 140, y: height - 122 },
+    end: { x: width / 2 + 140, y: height - 122 },
     thickness: 1,
     color: goldSoft,
   });
 
   // Main title
-  drawCentered('CERTIFICADO DE FINALIZACIÓN', height - 170, fontSerifBold, 31, navy);
-  drawCentered('Se otorga el presente reconocimiento a:', height - 208, fontSerifItalic, 15, muted);
+  drawCentered('CERTIFICADO DE FINALIZACIÓN', height - 166, fontSerifBold, 31, navy);
+  drawCentered('Se otorga el presente reconocimiento a:', height - 202, fontSerifItalic, 15, muted);
 
   // Student name
   const safeStudent = toPdfWinAnsi(input.studentName);
   const nameSize = safeStudent.length > 32 ? 28 : safeStudent.length > 24 ? 34 : 40;
-  drawCentered(safeStudent, height - 262, fontSerifBold, nameSize, accentBlue);
+  drawCentered(safeStudent, height - 254, fontSerifBold, nameSize, accentBlue);
 
   // Underline under name
   page.drawLine({
-    start: { x: 165, y: height - 274 },
-    end: { x: width - 165, y: height - 274 },
+    start: { x: 165, y: height - 266 },
+    end: { x: width - 165, y: height - 266 },
     thickness: 1.2,
     color: gold,
   });
 
   drawCentered(
-    'por haber completado satisfactoriamente el 100% de las lecciones del curso universitario:',
-    height - 306,
+    'por haber completado satisfactoriamente el 100% de las lecciones del curso:',
+    height - 296,
     fontSerif,
     13.5,
     ink
@@ -283,10 +361,10 @@ export async function renderCertificatePdf(input: {
   // Course title (wrapped cleanly if long)
   const safeCourse = toPdfWinAnsi(input.courseTitle);
   const courseLines = wrapText(safeCourse, 48).slice(0, 2);
-  let courseY = height - 344;
+  let courseY = height - 332;
   for (const line of courseLines) {
     drawCentered(line, courseY, fontSerifBold, courseLines.length > 1 ? 21 : 24, navy);
-    courseY -= 28;
+    courseY -= 26;
   }
 
   // Details line
@@ -305,47 +383,120 @@ export async function renderCertificatePdf(input: {
       : '';
   drawCentered(
     `${input.totalLessons} ${input.totalLessons === 1 ? 'lección completada' : 'lecciones completadas'}${studySuffix}`,
-    courseY - 10,
+    courseY - 8,
     fontSans,
-    11,
+    10.5,
     muted
   );
-  drawCentered(`Emitido el ${issuedDateStr}`, courseY - 28, fontSans, 11, muted);
+  drawCentered(`Emitido el ${issuedDateStr}`, courseY - 24, fontSans, 10.5, muted);
 
-  // Footer: Signature (left), Seal (center), Verification (right)
-  const footerLineY = 104;
+  // Embed optional signature images
+  const [directorImg, authorImg] = await Promise.all([
+    embedSignatureImage(pdfDoc, input.directorSignatureUrl),
+    embedSignatureImage(pdfDoc, input.authorSignatureUrl),
+  ]);
 
-  // Signature block
-  page.drawLine({
-    start: { x: 96, y: footerLineY },
-    end: { x: 296, y: footerLineY },
-    thickness: 1,
-    color: navy,
-  });
-  const sigName = toPdfWinAnsi('Prof. Emanuel Pontoni');
-  page.drawText(sigName, {
-    x: 196 - fontSerifBold.widthOfTextAtSize(sigName, 12.5) / 2,
-    y: footerLineY - 18,
-    size: 12.5,
-    font: fontSerifBold,
-    color: navy,
-  });
-  const sigRole = toPdfWinAnsi('Dirección Académica · Emanuel.P');
-  page.drawText(sigRole, {
-    x: 196 - fontSans.widthOfTextAtSize(sigRole, 9) / 2,
-    y: footerLineY - 32,
-    size: 9,
-    font: fontSans,
-    color: muted,
-  });
+  const drawSignatureBlock = (
+    centerX: number,
+    lineY: number,
+    img: PDFImage | null,
+    name: string,
+    roleTitle: string
+  ) => {
+    const lineHalf = 102;
+    if (img) {
+      const maxW = 150;
+      const maxH = 44;
+      const scale = Math.min(maxW / img.width, maxH / img.height, 1);
+      const drawW = img.width * scale;
+      const drawH = img.height * scale;
+      page.drawImage(img, {
+        x: centerX - drawW / 2,
+        y: lineY + 4,
+        width: drawW,
+        height: drawH,
+      });
+    }
+    page.drawLine({
+      start: { x: centerX - lineHalf, y: lineY },
+      end: { x: centerX + lineHalf, y: lineY },
+      thickness: 1,
+      color: navy,
+    });
+    const safeName = toPdfWinAnsi(name);
+    const nameFontSize = safeName.length > 28 ? 10.5 : 12;
+    page.drawText(safeName, {
+      x: centerX - fontSerifBold.widthOfTextAtSize(safeName, nameFontSize) / 2,
+      y: lineY - 16,
+      size: nameFontSize,
+      font: fontSerifBold,
+      color: navy,
+    });
+    const safeRole = toPdfWinAnsi(roleTitle);
+    const roleFontSize = safeRole.length > 36 ? 7.8 : 8.8;
+    page.drawText(safeRole, {
+      x: centerX - fontSans.widthOfTextAtSize(safeRole, roleFontSize) / 2,
+      y: lineY - 29,
+      size: roleFontSize,
+      font: fontSans,
+      color: muted,
+    });
+  };
 
-  // Vector seal
+  const footerLineY = 118;
+  const directorName = input.directorName?.trim() || 'Prof. Emanuel Pontoni';
+  const directorTitle = input.directorTitle?.trim() || 'Dirección Académica · Emanuel.P';
+  const hasAuthorSignature = Boolean(
+    (input.authorName && input.authorName.trim().length > 0) || authorImg
+  );
+
+  if (hasAuthorSignature) {
+    // Left: Course author signature
+    drawSignatureBlock(
+      196,
+      footerLineY,
+      authorImg,
+      input.authorName?.trim() || 'Autor del curso',
+      input.authorTitle?.trim() || 'Autor del curso'
+    );
+    // Right: Academic Director signature
+    drawSignatureBlock(width - 196, footerLineY, directorImg, directorName, directorTitle);
+  } else {
+    // Left: Academic Director signature
+    drawSignatureBlock(196, footerLineY, directorImg, directorName, directorTitle);
+    // Right: Official code summary
+    const verCenterX = width - 196;
+    page.drawLine({
+      start: { x: verCenterX - 102, y: footerLineY },
+      end: { x: verCenterX + 102, y: footerLineY },
+      thickness: 1,
+      color: navy,
+    });
+    const codeLabel = toPdfWinAnsi(`Código: ${input.code}`);
+    page.drawText(codeLabel, {
+      x: verCenterX - fontSansBold.widthOfTextAtSize(codeLabel, 11) / 2,
+      y: footerLineY - 16,
+      size: 11,
+      font: fontSansBold,
+      color: navy,
+    });
+    const statusLabel = toPdfWinAnsi('Certificado oficial verificable');
+    page.drawText(statusLabel, {
+      x: verCenterX - fontSans.widthOfTextAtSize(statusLabel, 8.8) / 2,
+      y: footerLineY - 29,
+      size: 8.8,
+      font: fontSans,
+      color: muted,
+    });
+  }
+
+  // Vector seal (center)
   const sealX = width / 2;
-  const sealY = 98;
+  const sealY = 114;
   page.drawCircle({
     x: sealX,
     y: sealY,
-    size: 36,
+    size: 35,
     color: goldSoft,
     borderColor: gold,
     borderWidth: 2,
@@ -353,15 +504,15 @@ export async function renderCertificatePdf(input: {
   page.drawCircle({
     x: sealX,
     y: sealY,
-    size: 29,
+    size: 28,
     borderColor: navy,
     borderWidth: 1,
   });
   const sealTop = 'VERIFICADO';
   page.drawText(sealTop, {
-    x: sealX - fontSansBold.widthOfTextAtSize(sealTop, 6.8) / 2,
+    x: sealX - fontSansBold.widthOfTextAtSize(sealTop, 6.6) / 2,
     y: sealY + 7,
-    size: 6.8,
+    size: 6.6,
     font: fontSansBold,
     color: navy,
   });
@@ -382,28 +533,22 @@ export async function renderCertificatePdf(input: {
     color: gold,
   });
 
-  // Verification block
-  const verX = width - 296;
-  page.drawLine({
-    start: { x: verX, y: footerLineY },
-    end: { x: verX + 200, y: footerLineY },
-    thickness: 1,
-    color: navy,
-  });
-  const codeText = toPdfWinAnsi(`Código: ${input.code}`);
-  page.drawText(codeText, {
-    x: verX + 100 - fontSansBold.widthOfTextAtSize(codeText, 10) / 2,
-    y: footerLineY - 18,
-    size: 10,
-    font: fontSansBold,
-    color: navy,
-  });
-  const safeUrl = toPdfWinAnsi(input.verifyUrl);
-  const urlDisplay = safeUrl.length > 42 ? `${safeUrl.slice(0, 42)}...` : safeUrl;
-  page.drawText(urlDisplay, {
-    x: verX + 100 - fontSans.widthOfTextAtSize(urlDisplay, 7.5) / 2,
-    y: footerLineY - 32,
-    size: 7.5,
+  // Bottom full-width verification strip (NEVER truncates URL or code!)
+  const footerVerifyText = toPdfWinAnsi(
+    `Código: ${input.code}  •  Verificar autenticidad en: ${input.verifyUrl}`
+  );
+  let verifyFontSize = 8.6;
+  while (
+    verifyFontSize > 6.5 &&
+    fontSans.widthOfTextAtSize(footerVerifyText, verifyFontSize) > width - 104
+  ) {
+    verifyFontSize -= 0.3;
+  }
+  const verifyTextWidth = fontSans.widthOfTextAtSize(footerVerifyText, verifyFontSize);
+  page.drawText(footerVerifyText, {
+    x: (width - verifyTextWidth) / 2,
+    y: 48,
+    size: verifyFontSize,
     font: fontSans,
     color: muted,
   });

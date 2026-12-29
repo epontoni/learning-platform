@@ -262,6 +262,9 @@ model Course {
   priceCents               Int              @default(0)
   currency                 String           @default("ARS")
   accessMode               CourseAccessMode @default(FREE)
+  authorSignatureName      String?
+  authorSignatureTitle     String?
+  authorSignatureUrl       String?
   sourcePath               String?
   sourceHash               String?
   adminModified            Boolean          @default(false)
@@ -843,4 +846,12 @@ model Certificate {
 
   @@unique([userId, courseId])
   @@index([userId, issuedAt])
+}
+
+model CertificateSettings {
+  id                   String   @id @default("default")
+  directorName         String   @default("Prof. Emanuel Pontoni")
+  directorTitle        String   @default("Dirección Académica · Emanuel.P")
+  directorSignatureUrl String?
+  updatedAt            DateTime @updatedAt
 }

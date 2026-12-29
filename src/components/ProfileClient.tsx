@@ -13,8 +13,10 @@ import {
   CalendarClock,
   Tag,
   XCircle,
+  Award,
 } from 'lucide-react';
 import { PasswordInput } from '@/components/ui/PasswordInput';
+import { SignaturePadUploader } from '@/components/ui/SignaturePadUploader';
 
 export interface ProfileSubscription {
   id: string;
@@ -38,6 +40,11 @@ interface ProfileClientProps {
     role: string;
   };
   initialSubscription: ProfileSubscription | null;
+  initialDirectorSignature?: {
+    directorName: string;
+    directorTitle: string;
+    directorSignatureUrl: string | null;
+  } | null;
 }
 
 const formatARS = (cents: number) =>
@@ -47,7 +54,11 @@ const formatARS = (cents: number) =>
     maximumFractionDigits: 0,
   }).format(cents / 100);
 
-export function ProfileClient({ initialUser, initialSubscription }: ProfileClientProps) {
+export function ProfileClient({
+  initialUser,
+  initialSubscription,
+  initialDirectorSignature,
+}: ProfileClientProps) {
   const router = useRouter();
   const [firstName, setFirstName] = React.useState(initialUser.firstName);
   const [lastName, setLastName] = React.useState(initialUser.lastName);
@@ -56,6 +67,16 @@ export function ProfileClient({ initialUser, initialSubscription }: ProfileClien
   const [saving, setSaving] = React.useState(false);
   const [deleting, setDeleting] = React.useState(false);
   const [cancellingSub, setCancellingSub] = React.useState(false);
+  const [directorName, setDirectorName] = React.useState(
+    initialDirectorSignature?.directorName ?? 'Prof. Emanuel Pontoni'
+  );
+  const [directorTitle, setDirectorTitle] = React.useState(
+    initialDirectorSignature?.directorTitle ?? 'Dirección Académica · Emanuel.P'
+  );
+  const [directorSignatureUrl, setDirectorSignatureUrl] = React.useState<string | null>(
+    initialDirectorSignature?.directorSignatureUrl ?? null
+  );
+  const [savingDirectorSig, setSavingDirectorSig] = React.useState(false);
   const [subscription, setSubscription] = React.useState<ProfileSubscription | null>(
     initialSubscription
   );
@@ -140,6 +161,40 @@ export function ProfileClient({ initialUser, initialSubscription }: ProfileClien
       setFeedback({ type: 'err', text: 'Error de conexión al cancelar la suscripción.' });
     } finally {
       setCancellingSub(false);
+    }
+  };
+
+  const handleSaveDirectorSignature = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSavingDirectorSig(true);
+    setFeedback(null);
+    try {
+      const res = await fetch('/api/admin/certificate-settings', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          directorName: directorName.trim(),
+          directorTitle: directorTitle.trim(),
+          directorSignatureUrl,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setFeedback({
+          type: 'err',
+          text: data.error || 'No se pudo guardar la firma del Director Académico.',
+        });
+      } else {
+        setFeedback({
+          type: 'ok',
+          text: 'Firma del Director Académico guardada. Se imprimirá en los certificados descargados.',
+        });
+        router.refresh();
+      }
+    } catch {
+      setFeedback({ type: 'err', text: 'Error de conexión al guardar la firma.' });
+    } finally {
+      setSavingDirectorSig(false);
     }
   };
 
@@ -245,6 +300,71 @@ export function ProfileClient({ initialUser, initialSubscription }: ProfileClien
           Guardar cambios
         </button>
       </form>
+
+      {/* Academic Director Signature (ADMIN only) */}
+      {initialUser.role === 'ADMIN' && (
+        <form
+          onSubmit={handleSaveDirectorSignature}
+          className="bg-[var(--bg-secondary)] border border-amber-500/35 rounded-2xl p-6 space-y-4"
+        >
+          <div className="flex items-center gap-2">
+            <Award className="h-4 w-4 text-amber-500" />
+            <h2 className="text-sm font-extrabold text-[var(--text-primary)]">
+              Firma del Director Académico (certificados)
+            </h2>
+          </div>
+          <p className="text-xs text-[var(--text-muted)]">
+            Esta firma se imprimirá en todos los certificados PDF emitidos por la plataforma.
+          </p>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-bold text-[var(--text-secondary)] mb-1">
+                Nombre del Director Académico
+              </label>
+              <input
+                required
+                minLength={2}
+                maxLength={120}
+                value={directorName}
+                onChange={(e) => setDirectorName(e.target.value)}
+                className="w-full px-3 py-2 rounded-xl border border-[var(--glass-border)] bg-[var(--bg-primary)] text-sm"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-bold text-[var(--text-secondary)] mb-1">
+                Cargo / Leyenda
+              </label>
+              <input
+                maxLength={120}
+                value={directorTitle}
+                onChange={(e) => setDirectorTitle(e.target.value)}
+                className="w-full px-3 py-2 rounded-xl border border-[var(--glass-border)] bg-[var(--bg-primary)] text-sm"
+              />
+            </div>
+          </div>
+
+          <SignaturePadUploader
+            label="Firma digital del Director Académico (PNG o JPG, máx. 500 KB)"
+            value={directorSignatureUrl}
+            onChange={setDirectorSignatureUrl}
+            signerNamePreview={directorName}
+            signerTitlePreview={directorTitle}
+          />
+
+          <button
+            type="submit"
+            disabled={savingDirectorSig}
+            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-white text-xs font-extrabold disabled:opacity-60"
+          >
+            {savingDirectorSig ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <Save className="h-4 w-4" />
+            )}
+            Guardar firma del Director Académico
+          </button>
+        </form>
+      )}
 
       {/* Subscription Management */}
       <div className="bg-[var(--bg-secondary)] border border-[var(--glass-border)] rounded-2xl p-6 space-y-4">

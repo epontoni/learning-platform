@@ -28,6 +28,7 @@ import {
   RotateCcw,
   Megaphone,
   Search,
+  Award,
 } from 'lucide-react';
 import { CourseStructureManager } from '@/components/admin/CourseStructureManager';
 import {
@@ -35,6 +36,7 @@ import {
   type AdminAnnouncementItem,
 } from '@/components/admin/AnnouncementsManager';
 import { PasswordInput } from '@/components/ui/PasswordInput';
+import { SignaturePadUploader } from '@/components/ui/SignaturePadUploader';
 
 interface AdminCategoryItem {
   id: string;
@@ -59,6 +61,9 @@ interface AdminCourseItem {
   status: 'DRAFT' | 'PUBLISHED' | 'ARCHIVED';
   accessMode: 'FREE' | 'ONE_TIME' | 'SUBSCRIPTION' | 'FREE_OR_SUBSCRIPTION';
   priceCents: number;
+  authorSignatureName?: string | null;
+  authorSignatureTitle?: string | null;
+  authorSignatureUrl?: string | null;
   adminModified: boolean;
   unitsCount: number;
   lessonsCount: number;
@@ -237,6 +242,9 @@ export function AdminDashboardClient({ role }: { role: 'ADMIN' | 'TEACHER' }) {
   >('FREE');
   const [cDescription, setCDescription] = React.useState('');
   const [cPriceARS, setCPriceARS] = React.useState(0);
+  const [cAuthorSigName, setCAuthorSigName] = React.useState('');
+  const [cAuthorSigTitle, setCAuthorSigTitle] = React.useState('');
+  const [cAuthorSigUrl, setCAuthorSigUrl] = React.useState<string | null>(null);
   const [managingCourseId, setManagingCourseId] = React.useState<string | null>(null);
 
   // Course filters
@@ -366,6 +374,9 @@ export function AdminDashboardClient({ role }: { role: 'ADMIN' | 'TEACHER' }) {
     setCAccessMode('FREE');
     setCDescription('');
     setCPriceARS(0);
+    setCAuthorSigName('');
+    setCAuthorSigTitle('');
+    setCAuthorSigUrl(null);
     setShowCourseForm(false);
   };
 
@@ -386,6 +397,9 @@ export function AdminDashboardClient({ role }: { role: 'ADMIN' | 'TEACHER' }) {
     setCAccessMode(c.accessMode);
     setCDescription(c.description);
     setCPriceARS(Math.round(c.priceCents / 100));
+    setCAuthorSigName(c.authorSignatureName || '');
+    setCAuthorSigTitle(c.authorSignatureTitle || '');
+    setCAuthorSigUrl(c.authorSignatureUrl || null);
     setShowCourseForm(true);
   };
 
@@ -456,6 +470,9 @@ export function AdminDashboardClient({ role }: { role: 'ADMIN' | 'TEACHER' }) {
       accessMode: cAccessMode,
       description: cDescription.trim(),
       priceCents: cAccessMode === 'FREE' ? 0 : Math.max(0, Math.round(cPriceARS * 100)),
+      authorSignatureName: cAuthorSigName.trim() || null,
+      authorSignatureTitle: cAuthorSigTitle.trim() || null,
+      authorSignatureUrl: cAuthorSigUrl,
     };
     const res = await fetch('/api/admin/courses', {
       method: editingCourseId ? 'PATCH' : 'POST',
@@ -1339,6 +1356,43 @@ export function AdminDashboardClient({ role }: { role: 'ADMIN' | 'TEACHER' }) {
                     onChange={(e) => setCDescription(e.target.value)}
                     className="w-full px-3 py-2 rounded-xl border border-[var(--glass-border)] bg-[var(--bg-primary)] text-xs"
                   />
+
+                  {/* Course Author Signature for Certificates */}
+                  <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-4 space-y-3">
+                    <div className="flex items-center gap-2 text-xs font-extrabold text-[var(--text-primary)]">
+                      <Award className="h-4 w-4 text-amber-500" />
+                      <span>Firma del autor del curso (para certificados PDF)</span>
+                    </div>
+                    <p className="text-[11px] text-[var(--text-muted)]">
+                      Opcional. Si cargás una firma o nombre de autor, aparecerá en el certificado junto con la firma del Director Académico.
+                    </p>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                      <input
+                        type="text"
+                        maxLength={120}
+                        placeholder="Nombre del autor (ej. Prof. Ana Gómez)"
+                        value={cAuthorSigName}
+                        onChange={(e) => setCAuthorSigName(e.target.value)}
+                        className="px-3 py-2 rounded-xl border border-[var(--glass-border)] bg-[var(--bg-primary)] text-xs"
+                      />
+                      <input
+                        type="text"
+                        maxLength={120}
+                        placeholder="Cargo o rol (ej. Autor del curso / Docente)"
+                        value={cAuthorSigTitle}
+                        onChange={(e) => setCAuthorSigTitle(e.target.value)}
+                        className="px-3 py-2 rounded-xl border border-[var(--glass-border)] bg-[var(--bg-primary)] text-xs"
+                      />
+                    </div>
+                    <SignaturePadUploader
+                      label="Firma del autor (PNG o JPG, máx. 500 KB)"
+                      value={cAuthorSigUrl}
+                      onChange={setCAuthorSigUrl}
+                      signerNamePreview={cAuthorSigName || 'Autor del curso'}
+                      signerTitlePreview={cAuthorSigTitle || 'Autor del curso'}
+                    />
+                  </div>
+
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div className="flex flex-wrap items-center gap-3">
                       <select

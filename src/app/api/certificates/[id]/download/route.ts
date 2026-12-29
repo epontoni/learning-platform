@@ -18,10 +18,29 @@ export async function GET(
   }
 
   const { id } = await context.params;
-  const cert = await prisma.certificate.findUnique({
-    where: { id },
-    include: { course: { select: { slug: true } } },
-  });
+  const [cert, settings] = await Promise.all([
+    prisma.certificate.findUnique({
+      where: { id },
+      include: {
+        course: {
+          select: {
+            slug: true,
+            authorSignatureName: true,
+            authorSignatureTitle: true,
+            authorSignatureUrl: true,
+            authors: {
+              orderBy: [{ role: 'desc' }, { createdAt: 'asc' }],
+              take: 1,
+              include: {
+                user: { select: { firstName: true, lastName: true } },
+              },
+            },
+          },
+        },
+      },
+    }),
+    prisma.certificateSettings.findUnique({ where: { id: 'default' } }),
+  ]);
 
   if (!cert) {
     return NextResponse.json({ error: 'Certificado no encontrado.' }, { status: 404 });
@@ -32,7 +51,13 @@ export async function GET(
   }
 
   try {
-    const verifyUrl = `${getAppBaseUrl().replace(/\/+$/, '')}/certificados/${cert.code}`;
+    const baseUrl = getAppBaseUrl().replace(/\/+$/, '');
+    const verifyUrl = `${baseUrl}/certificados/${cert.code}`;
+    const ownerAuthor = cert.course.authors[0]?.user;
+    const ownerFallbackName = ownerAuthor
+      ? `${ownerAuthor.firstName} ${ownerAuthor.lastName}`.trim()
+      : null;
+
     const pdfBytes = await renderCertificatePdf({
       code: cert.code,
       studentName: cert.studentName,
@@ -41,6 +66,14 @@ export async function GET(
       studyTimeMinutes: cert.studyTimeMinutes,
       issuedAt: cert.issuedAt,
       verifyUrl,
+      directorName: settings?.directorName ?? 'Prof. Emanuel Pontoni',
+      directorTitle: settings?.directorTitle ?? 'Dirección Académica · Emanuel.P',
+      directorSignatureUrl: settings?.directorSignatureUrl ?? null,
+      authorName:
+        cert.course.authorSignatureName ||
+        (cert.course.authorSignatureUrl ? ownerFallbackName : null),
+      authorTitle: cert.course.authorSignatureTitle ?? null,
+      authorSignatureUrl: cert.course.authorSignatureUrl ?? null,
     });
 
     const safeSlug = cert.course.slug.replace(/[^a-z0-9-_]/gi, '-');

@@ -4,6 +4,7 @@ import { prisma } from '@/lib/db/prisma';
 import { requireRole, requireCourseEditAccess, AuthError } from '@/lib/auth/permissions';
 import { verifySameOrigin } from '@/lib/security/csrf';
 import { logAuditEvent } from '@/lib/security/audit';
+import { validateSignatureDataUrl } from '@/lib/learning/certificates';
 
 function slugify(input: string): string {
   return input
@@ -28,6 +29,9 @@ const courseCreateSchema = z.object({
     .optional()
     .default('FREE'),
   priceCents: z.number().int().min(0).optional().default(0),
+  authorSignatureName: z.string().trim().max(120).nullable().optional(),
+  authorSignatureTitle: z.string().trim().max(120).nullable().optional(),
+  authorSignatureUrl: z.string().nullable().optional(),
 });
 
 const coursePatchSchema = z.object({
@@ -40,6 +44,9 @@ const coursePatchSchema = z.object({
   status: z.enum(['DRAFT', 'PUBLISHED', 'ARCHIVED']).optional(),
   accessMode: z.enum(['FREE', 'ONE_TIME', 'SUBSCRIPTION', 'FREE_OR_SUBSCRIPTION']).optional(),
   priceCents: z.number().int().min(0).optional(),
+  authorSignatureName: z.string().trim().max(120).nullable().optional(),
+  authorSignatureTitle: z.string().trim().max(120).nullable().optional(),
+  authorSignatureUrl: z.string().nullable().optional(),
 });
 
 async function resolveCourseCategories(
@@ -136,6 +143,15 @@ export async function POST(req: Request) {
   const accessMode = data.accessMode;
   const priceCents = accessMode === 'FREE' ? 0 : data.priceCents;
 
+  let authorSigUrl: string | null = null;
+  if (data.authorSignatureUrl !== undefined) {
+    const sigCheck = validateSignatureDataUrl(data.authorSignatureUrl);
+    if (!sigCheck.ok) {
+      return NextResponse.json({ error: sigCheck.error }, { status: 400 });
+    }
+    authorSigUrl = sigCheck.dataUrl;
+  }
+
   const created = await prisma.course.create({
     data: {
       slug,
@@ -147,6 +163,9 @@ export async function POST(req: Request) {
       accessMode,
       priceCents,
       currency: 'ARS',
+      authorSignatureName: data.authorSignatureName?.trim() || null,
+      authorSignatureTitle: data.authorSignatureTitle?.trim() || null,
+      authorSignatureUrl: authorSigUrl,
       adminModified: true,
       authors: {
         create: {
@@ -205,8 +224,20 @@ export async function PATCH(req: Request) {
     return NextResponse.json({ error: 'Datos inválidos.' }, { status: 400 });
   }
 
-  const { id, title, description, category, categoryIds, difficulty, status, accessMode, priceCents } =
-    parsed.data;
+  const {
+    id,
+    title,
+    description,
+    category,
+    categoryIds,
+    difficulty,
+    status,
+    accessMode,
+    priceCents,
+    authorSignatureName,
+    authorSignatureTitle,
+    authorSignatureUrl,
+  } = parsed.data;
 
   try {
     await requireCourseEditAccess(id);
@@ -216,6 +247,15 @@ export async function PATCH(req: Request) {
       { error: err instanceof Error ? err.message : 'No autorizado.' },
       { status: errStatus }
     );
+  }
+
+  let validatedAuthorSigUrl: string | null | undefined = undefined;
+  if (authorSignatureUrl !== undefined) {
+    const sigCheck = validateSignatureDataUrl(authorSignatureUrl);
+    if (!sigCheck.ok) {
+      return NextResponse.json({ error: sigCheck.error }, { status: 400 });
+    }
+    validatedAuthorSigUrl = sigCheck.dataUrl;
   }
 
   let resolvedCats: Array<{ id: string; name: string }> | undefined;
@@ -240,6 +280,15 @@ export async function PATCH(req: Request) {
       ...(status !== undefined ? { status } : {}),
       ...(accessMode !== undefined ? { accessMode } : {}),
       ...(normalizedPriceCents !== undefined ? { priceCents: normalizedPriceCents } : {}),
+      ...(authorSignatureName !== undefined
+        ? { authorSignatureName: authorSignatureName?.trim() || null }
+        : {}),
+      ...(authorSignatureTitle !== undefined
+        ? { authorSignatureTitle: authorSignatureTitle?.trim() || null }
+        : {}),
+      ...(validatedAuthorSigUrl !== undefined
+        ? { authorSignatureUrl: validatedAuthorSigUrl }
+        : {}),
       ...(resolvedCats
         ? {
             categories: {
