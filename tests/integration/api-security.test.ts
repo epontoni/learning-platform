@@ -33,6 +33,14 @@ import { GET as mediaStreamGet } from '@/app/api/media/stream/[videoId]/route';
 import { checkCourseAccess } from '@/lib/auth/permissions';
 import { POST as loginPost } from '@/app/api/auth/login/route';
 import { POST as resendVerificationPost } from '@/app/api/auth/resend-verification/route';
+import {
+  PUT as adminUsersPut,
+  DELETE as adminUsersDelete,
+} from '@/app/api/admin/users/route';
+import {
+  PUT as adminCommercialPut,
+  DELETE as adminCommercialDelete,
+} from '@/app/api/admin/commercial/route';
 import { POST as chatPost } from '@/app/api/chat/route';
 import { GET as paymentStatusGet } from '@/app/api/payments/status/route';
 import { POST as paymentCheckoutPost } from '@/app/api/payments/checkout/route';
@@ -135,6 +143,40 @@ describe('API Route Security & Proxy Integration Tests', () => {
       })
     );
     expect(categoriesPostRes.status).toBe(401);
+
+    const adminUsersPutRes = await adminUsersPut(
+      new Request('http://localhost:3000/api/admin/users', {
+        method: 'PUT',
+        headers: sameOriginHeaders,
+        body: JSON.stringify({ userId: 'u-1', action: 'SEND_VERIFICATION' }),
+      })
+    );
+    expect(adminUsersPutRes.status).toBe(401);
+
+    const adminUsersDeleteRes = await adminUsersDelete(
+      new Request('http://localhost:3000/api/admin/users?userId=u-1', {
+        method: 'DELETE',
+        headers: sameOriginHeaders,
+      })
+    );
+    expect(adminUsersDeleteRes.status).toBe(401);
+
+    const commercialPutRes = await adminCommercialPut(
+      new Request('http://localhost:3000/api/admin/commercial', {
+        method: 'PUT',
+        headers: sameOriginHeaders,
+        body: JSON.stringify({ id: 'cp-1', discountValue: 20 }),
+      })
+    );
+    expect(commercialPutRes.status).toBe(401);
+
+    const commercialDeleteRes = await adminCommercialDelete(
+      new Request('http://localhost:3000/api/admin/commercial?couponId=cp-1', {
+        method: 'DELETE',
+        headers: sameOriginHeaders,
+      })
+    );
+    expect(commercialDeleteRes.status).toBe(401);
 
     const videosGetRes = await adminVideosGet(
       new Request('http://localhost:3000/api/admin/videos?courseId=course-1')

@@ -20,6 +20,11 @@ import {
   ThumbsDown,
   Check,
   Tag,
+  Mail,
+  KeyRound,
+  Copy,
+  X,
+  Save,
 } from 'lucide-react';
 import { CourseStructureManager } from '@/components/admin/CourseStructureManager';
 import { PasswordInput } from '@/components/ui/PasswordInput';
@@ -137,8 +142,10 @@ interface AdminOverviewData {
   coupons: Array<{
     id: string;
     code: string;
-    discountType: string;
+    description?: string;
+    discountType: 'PERCENTAGE' | 'FIXED_AMOUNT';
     discountValue: number;
+    maxRedemptions: number | null;
     redemptionsCount: number;
     isActive: boolean;
   }>;
@@ -191,7 +198,16 @@ export function AdminDashboardClient({ role }: { role: 'ADMIN' | 'TEACHER' }) {
 
   // Commercial state
   const [newCouponCode, setNewCouponCode] = React.useState('');
+  const [newCouponDescription, setNewCouponDescription] = React.useState('');
   const [newCouponPct, setNewCouponPct] = React.useState(15);
+  const [newCouponMaxUses, setNewCouponMaxUses] = React.useState('');
+  const [editingCouponId, setEditingCouponId] = React.useState<string | null>(null);
+  const [editCouponCode, setEditCouponCode] = React.useState('');
+  const [editCouponDescription, setEditCouponDescription] = React.useState('');
+  const [editCouponValue, setEditCouponValue] = React.useState(15);
+  const [editCouponMaxUses, setEditCouponMaxUses] = React.useState('');
+  const [editCouponActive, setEditCouponActive] = React.useState(true);
+  const [savingPlanId, setSavingPlanId] = React.useState<string | null>(null);
 
   // Create user state
   const [newUserFirstName, setNewUserFirstName] = React.useState('');
@@ -200,6 +216,11 @@ export function AdminDashboardClient({ role }: { role: 'ADMIN' | 'TEACHER' }) {
   const [newUserPassword, setNewUserPassword] = React.useState('');
   const [newUserRole, setNewUserRole] = React.useState<'ADMIN' | 'TEACHER' | 'STUDENT'>('TEACHER');
   const [creatingUser, setCreatingUser] = React.useState(false);
+  const [userActionLoadingId, setUserActionLoadingId] = React.useState<string | null>(null);
+  const [lastGeneratedActionLink, setLastGeneratedActionLink] = React.useState<{
+    label: string;
+    url: string;
+  } | null>(null);
 
   const load = React.useCallback(async () => {
     setError(null);
@@ -419,22 +440,31 @@ export function AdminDashboardClient({ role }: { role: 'ADMIN' | 'TEACHER' }) {
   };
 
   const handleUpdatePlan = async (plan: AdminPlanItem) => {
-    const res = await fetch('/api/admin/commercial', {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        id: plan.id,
-        priceCents: plan.priceCents,
-        dailyAiTokenLimit: plan.dailyAiTokenLimit,
-        isActive: plan.isActive,
-      }),
-    });
-    if (res.ok) {
-      setNotice(`Plan "${plan.name}" actualizado.`);
-      await load();
-    } else {
+    setSavingPlanId(plan.id);
+    setError(null);
+    setNotice(null);
+    try {
+      const res = await fetch('/api/admin/commercial', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          id: plan.id,
+          priceCents: plan.priceCents,
+          dailyAiTokenLimit: plan.dailyAiTokenLimit,
+          isActive: plan.isActive,
+        }),
+      });
       const j = await res.json();
-      setError(j.error || 'No se pudo actualizar el plan.');
+      if (res.ok) {
+        setNotice(`Plan "${plan.name}" actualizado.`);
+        await load();
+      } else {
+        setError(j.error || 'No se pudo actualizar el plan.');
+      }
+    } catch {
+      setError('Error de conexión al actualizar el plan.');
+    } finally {
+      setSavingPlanId(null);
     }
   };
 
@@ -447,6 +477,80 @@ export function AdminDashboardClient({ role }: { role: 'ADMIN' | 'TEACHER' }) {
     if (res.ok) {
       setNotice('Usuario actualizado.');
       await load();
+    }
+  };
+
+  const handleUserEmailAction = async (
+    user: { id: string; email: string },
+    action: 'SEND_VERIFICATION' | 'SEND_PASSWORD_RESET'
+  ) => {
+    const isVerify = action === 'SEND_VERIFICATION';
+    const label = isVerify ? 'reenviar el enlace de verificación' : 'enviar el enlace de blanqueo de contraseña';
+    if (!window.confirm(`¿Querés ${label} a ${user.email}?`)) return;
+
+    setUserActionLoadingId(`${user.id}:${action}`);
+    setError(null);
+    setNotice(null);
+    setLastGeneratedActionLink(null);
+    try {
+      const res = await fetch('/api/admin/users', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userId: user.id, action }),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        setError(json.error || 'No se pudo generar el enlace.');
+        return;
+      }
+      if (json.sent) {
+        setNotice(
+          `${isVerify ? 'Enlace de verificación' : 'Enlace de blanqueo de contraseña'} enviado por correo (${json.provider}) a ${user.email}.`
+        );
+      } else {
+        setNotice(
+          `Enlace generado para ${user.email} (sin proveedor de correo configurado en este entorno; podés copiarlo abajo).`
+        );
+      }
+      if (json.actionUrl) {
+        setLastGeneratedActionLink({
+          label: `${isVerify ? 'Verificación' : 'Blanqueo de clave'} para ${user.email}`,
+          url: String(json.actionUrl),
+        });
+      }
+    } catch {
+      setError('Error de conexión al generar el enlace.');
+    } finally {
+      setUserActionLoadingId(null);
+    }
+  };
+
+  const handleDeleteUser = async (user: { id: string; email: string }) => {
+    if (
+      !window.confirm(
+        `¿Seguro que querés ELIMINAR definitivamente al usuario ${user.email}? Esta acción no puede deshacerse.`
+      )
+    ) {
+      return;
+    }
+    setUserActionLoadingId(`${user.id}:DELETE`);
+    setError(null);
+    setNotice(null);
+    try {
+      const res = await fetch(`/api/admin/users?userId=${encodeURIComponent(user.id)}`, {
+        method: 'DELETE',
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        setError(json.error || 'No se pudo eliminar el usuario.');
+        return;
+      }
+      setNotice(`Usuario ${user.email} eliminado.`);
+      await load();
+    } catch {
+      setError('Error de conexión al eliminar el usuario.');
+    } finally {
+      setUserActionLoadingId(null);
     }
   };
 
@@ -488,19 +592,103 @@ export function AdminDashboardClient({ role }: { role: 'ADMIN' | 'TEACHER' }) {
   const handleCreateCoupon = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newCouponCode.trim()) return;
+    setError(null);
+    setNotice(null);
+    const maxUsesNum = newCouponMaxUses.trim() ? Number(newCouponMaxUses) : null;
     const res = await fetch('/api/admin/commercial', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         code: newCouponCode.trim().toUpperCase(),
+        description: newCouponDescription.trim(),
         discountType: 'PERCENTAGE',
         discountValue: Number(newCouponPct),
+        maxRedemptions: maxUsesNum && maxUsesNum >= 1 ? Math.floor(maxUsesNum) : null,
       }),
     });
+    const json = await res.json();
     if (res.ok) {
       setNewCouponCode('');
+      setNewCouponDescription('');
+      setNewCouponMaxUses('');
+      setNewCouponPct(15);
       setNotice('Cupón creado correctamente.');
       await load();
+    } else {
+      setError(json.error || 'No se pudo crear el cupón.');
+    }
+  };
+
+  const startEditCoupon = (cp: AdminOverviewData['coupons'][number]) => {
+    setEditingCouponId(cp.id);
+    setEditCouponCode(cp.code);
+    setEditCouponDescription(cp.description || '');
+    setEditCouponValue(cp.discountValue);
+    setEditCouponMaxUses(cp.maxRedemptions !== null ? String(cp.maxRedemptions) : '');
+    setEditCouponActive(cp.isActive);
+    setError(null);
+    setNotice(null);
+  };
+
+  const handleSaveCoupon = async (id: string) => {
+    setError(null);
+    setNotice(null);
+    const maxUsesNum = editCouponMaxUses.trim() ? Number(editCouponMaxUses) : null;
+    const res = await fetch('/api/admin/commercial', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        id,
+        code: editCouponCode.trim().toUpperCase(),
+        description: editCouponDescription.trim(),
+        discountValue: Number(editCouponValue),
+        maxRedemptions: maxUsesNum && maxUsesNum >= 1 ? Math.floor(maxUsesNum) : null,
+        isActive: editCouponActive,
+      }),
+    });
+    const json = await res.json();
+    if (res.ok) {
+      setEditingCouponId(null);
+      setNotice('Cupón actualizado correctamente.');
+      await load();
+    } else {
+      setError(json.error || 'No se pudo actualizar el cupón.');
+    }
+  };
+
+  const handleToggleCouponActive = async (cp: AdminOverviewData['coupons'][number]) => {
+    setError(null);
+    setNotice(null);
+    const res = await fetch('/api/admin/commercial', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id: cp.id, isActive: !cp.isActive }),
+    });
+    const json = await res.json();
+    if (res.ok) {
+      setNotice(cp.isActive ? `Cupón "${cp.code}" pausado.` : `Cupón "${cp.code}" activado.`);
+      await load();
+    } else {
+      setError(json.error || 'No se pudo actualizar el estado del cupón.');
+    }
+  };
+
+  const handleDeleteCoupon = async (cp: { id: string; code: string }) => {
+    if (!window.confirm(`¿Eliminar el cupón "${cp.code}"? Los pagos históricos se conservarán.`)) {
+      return;
+    }
+    setError(null);
+    setNotice(null);
+    const res = await fetch(`/api/admin/commercial?couponId=${encodeURIComponent(cp.id)}`, {
+      method: 'DELETE',
+    });
+    const json = await res.json();
+    if (res.ok) {
+      if (editingCouponId === cp.id) setEditingCouponId(null);
+      setNotice(`Cupón "${cp.code}" eliminado.`);
+      await load();
+    } else {
+      setError(json.error || 'No se pudo eliminar el cupón.');
     }
   };
 
@@ -1178,73 +1366,331 @@ export function AdminDashboardClient({ role }: { role: 'ADMIN' | 'TEACHER' }) {
                     >
                       <div className="flex items-center justify-between">
                         <span className="font-extrabold text-sm">{plan.name}</span>
-                        <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 font-bold">
-                          {plan.isActive ? 'ACTIVO' : 'INACTIVO'}
+                        <span
+                          className={`text-[10px] px-2 py-0.5 rounded-full font-bold ${
+                            plan.isActive
+                              ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                              : 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                          }`}
+                        >
+                          {plan.isActive ? 'ACTIVO' : 'PAUSADO'}
                         </span>
                       </div>
-                      <div className="grid grid-cols-2 gap-2">
-                        <div>
-                          <label className="block text-[10px] text-[var(--text-muted)] mb-1">
+                      <div className="grid grid-cols-2 gap-3">
+                        <div className="space-y-1">
+                          <label className="block text-[10px] font-bold text-[var(--text-muted)]">
                             Precio (ARS)
                           </label>
-                          <div className="font-mono font-bold text-sm">{formatARS(plan.priceCents)}</div>
+                          <input
+                            type="number"
+                            min={0}
+                            step={100}
+                            value={Math.round(plan.priceCents / 100)}
+                            onChange={(e) => {
+                              const nextCents = Math.max(0, Math.round((Number(e.target.value) || 0) * 100));
+                              setData((prev) =>
+                                prev
+                                  ? {
+                                      ...prev,
+                                      plans: prev.plans.map((p) =>
+                                        p.id === plan.id ? { ...p, priceCents: nextCents } : p
+                                      ),
+                                    }
+                                  : prev
+                              );
+                            }}
+                            className="w-full px-2.5 py-1.5 rounded-lg border border-[var(--glass-border)] bg-[var(--bg-secondary)] font-mono font-bold text-sm"
+                          />
                         </div>
-                        <div>
-                          <label className="block text-[10px] text-[var(--text-muted)] mb-1">
+                        <div className="space-y-1">
+                          <label className="block text-[10px] font-bold text-[var(--text-muted)]">
                             Tokens IA / día
                           </label>
-                          <div className="font-mono font-bold text-sm">
-                            {plan.dailyAiTokenLimit.toLocaleString('es-AR')}
-                          </div>
+                          <input
+                            type="number"
+                            min={1000}
+                            step={1000}
+                            value={plan.dailyAiTokenLimit}
+                            onChange={(e) => {
+                              const nextTokens = Math.max(1000, Number(e.target.value) || 1000);
+                              setData((prev) =>
+                                prev
+                                  ? {
+                                      ...prev,
+                                      plans: prev.plans.map((p) =>
+                                        p.id === plan.id ? { ...p, dailyAiTokenLimit: nextTokens } : p
+                                      ),
+                                    }
+                                  : prev
+                              );
+                            }}
+                            className="w-full px-2.5 py-1.5 rounded-lg border border-[var(--glass-border)] bg-[var(--bg-secondary)] font-mono font-bold text-sm"
+                          />
                         </div>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => void handleUpdatePlan({ ...plan, isActive: !plan.isActive })}
-                        className="px-3 py-1.5 rounded-lg border border-[var(--glass-border)] bg-[var(--bg-secondary)] text-[11px] font-bold hover:border-[var(--accent)]"
-                      >
-                        {plan.isActive ? 'Pausar plan' : 'Activar plan'}
-                      </button>
+                      <div className="flex flex-wrap gap-2 pt-1">
+                        <button
+                          type="button"
+                          disabled={savingPlanId === plan.id}
+                          onClick={() => void handleUpdatePlan(plan)}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-hover)] disabled:opacity-50 text-white text-[11px] font-bold"
+                        >
+                          <Save className="h-3.5 w-3.5" />
+                          {savingPlanId === plan.id ? 'Guardando...' : 'Guardar cambios'}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={savingPlanId === plan.id}
+                          onClick={() => void handleUpdatePlan({ ...plan, isActive: !plan.isActive })}
+                          className="px-3 py-1.5 rounded-lg border border-[var(--glass-border)] bg-[var(--bg-secondary)] text-[11px] font-bold hover:border-[var(--accent)] disabled:opacity-50"
+                        >
+                          {plan.isActive ? 'Pausar plan' : 'Activar plan'}
+                        </button>
+                      </div>
                     </div>
                   ))}
                 </div>
               </div>
 
               <div className="bg-[var(--bg-secondary)] border border-[var(--glass-border)] rounded-2xl p-5 space-y-4">
-                <h2 className="text-sm font-extrabold">Crear cupón de descuento</h2>
-                <form onSubmit={handleCreateCoupon} className="flex flex-wrap gap-3 items-center">
-                  <input
-                    placeholder="CODIGO2026"
-                    value={newCouponCode}
-                    onChange={(e) => setNewCouponCode(e.target.value)}
-                    className="px-3 py-2 rounded-xl border border-[var(--glass-border)] bg-[var(--bg-primary)] text-xs font-mono"
-                  />
-                  <input
-                    type="number"
-                    min={1}
-                    max={100}
-                    value={newCouponPct}
-                    onChange={(e) => setNewCouponPct(Number(e.target.value))}
-                    className="w-24 px-3 py-2 rounded-xl border border-[var(--glass-border)] bg-[var(--bg-primary)] text-xs"
-                  />
-                  <span className="text-xs text-[var(--text-muted)]">% descuento</span>
+                <h2 className="text-sm font-extrabold">Cupones de descuento</h2>
+                <form onSubmit={handleCreateCoupon} className="grid grid-cols-1 md:grid-cols-6 gap-2.5 items-end">
+                  <div className="space-y-1">
+                    <label className="block text-[10px] font-bold text-[var(--text-muted)]">
+                      Código
+                    </label>
+                    <input
+                      required
+                      minLength={3}
+                      placeholder="CODIGO2026"
+                      value={newCouponCode}
+                      onChange={(e) => setNewCouponCode(e.target.value)}
+                      className="w-full px-3 py-2 rounded-xl border border-[var(--glass-border)] bg-[var(--bg-primary)] text-xs font-mono uppercase"
+                    />
+                  </div>
+                  <div className="md:col-span-2 space-y-1">
+                    <label className="block text-[10px] font-bold text-[var(--text-muted)]">
+                      Descripción (opcional)
+                    </label>
+                    <input
+                      placeholder="Ej. Promo ingreso 2027"
+                      value={newCouponDescription}
+                      onChange={(e) => setNewCouponDescription(e.target.value)}
+                      className="w-full px-3 py-2 rounded-xl border border-[var(--glass-border)] bg-[var(--bg-primary)] text-xs"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="block text-[10px] font-bold text-[var(--text-muted)]">
+                      Descuento (%)
+                    </label>
+                    <input
+                      type="number"
+                      min={1}
+                      max={100}
+                      required
+                      value={newCouponPct}
+                      onChange={(e) => setNewCouponPct(Number(e.target.value))}
+                      className="w-full px-3 py-2 rounded-xl border border-[var(--glass-border)] bg-[var(--bg-primary)] text-xs font-mono"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="block text-[10px] font-bold text-[var(--text-muted)]">
+                      Límite de usos
+                    </label>
+                    <input
+                      type="number"
+                      min={1}
+                      placeholder="Ilimitado"
+                      value={newCouponMaxUses}
+                      onChange={(e) => setNewCouponMaxUses(e.target.value)}
+                      className="w-full px-3 py-2 rounded-xl border border-[var(--glass-border)] bg-[var(--bg-primary)] text-xs font-mono"
+                    />
+                  </div>
                   <button
                     type="submit"
-                    className="px-4 py-2 rounded-xl bg-[var(--accent)] text-white text-xs font-bold"
+                    className="px-4 py-2 rounded-xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white text-xs font-bold"
                   >
                     Crear cupón
                   </button>
                 </form>
-                <div className="flex flex-wrap gap-2">
-                  {data.coupons.map((cp) => (
-                    <span
-                      key={cp.id}
-                      className="text-[11px] px-2.5 py-1 rounded-lg bg-[var(--bg-primary)] border border-[var(--glass-border)] font-mono"
-                    >
-                      {cp.code} ({cp.discountValue}
-                      {cp.discountType === 'PERCENTAGE' ? '%' : ' ARS'}) · usos: {cp.redemptionsCount}
-                    </span>
-                  ))}
+
+                <div className="rounded-xl border border-[var(--glass-border)] overflow-x-auto">
+                  <table className="w-full text-left text-xs">
+                    <thead className="bg-[var(--bg-primary)] text-[var(--text-muted)] uppercase text-[10px]">
+                      <tr>
+                        <th className="p-3">Código / Descripción</th>
+                        <th className="p-3">Descuento</th>
+                        <th className="p-3">Usos / Disponibles</th>
+                        <th className="p-3">Estado</th>
+                        <th className="p-3 text-right">Acciones</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[var(--glass-border)]">
+                      {data.coupons.length === 0 ? (
+                        <tr>
+                          <td colSpan={5} className="p-4 text-[var(--text-muted)]">
+                            No hay cupones creados todavía.
+                          </td>
+                        </tr>
+                      ) : (
+                        data.coupons.map((cp) => {
+                          const isEditing = editingCouponId === cp.id;
+                          const remaining =
+                            cp.maxRedemptions !== null
+                              ? Math.max(0, cp.maxRedemptions - cp.redemptionsCount)
+                              : null;
+
+                          if (isEditing) {
+                            return (
+                              <tr key={cp.id} className="bg-[var(--accent)]/5">
+                                <td className="p-2.5 space-y-1.5">
+                                  <input
+                                    value={editCouponCode}
+                                    onChange={(e) => setEditCouponCode(e.target.value)}
+                                    className="w-full px-2 py-1 rounded-lg border border-[var(--accent)]/40 bg-[var(--bg-primary)] text-xs font-mono uppercase"
+                                  />
+                                  <input
+                                    placeholder="Descripción"
+                                    value={editCouponDescription}
+                                    onChange={(e) => setEditCouponDescription(e.target.value)}
+                                    className="w-full px-2 py-1 rounded-lg border border-[var(--glass-border)] bg-[var(--bg-primary)] text-[11px]"
+                                  />
+                                </td>
+                                <td className="p-2.5">
+                                  <div className="flex items-center gap-1">
+                                    <input
+                                      type="number"
+                                      min={1}
+                                      max={cp.discountType === 'PERCENTAGE' ? 100 : undefined}
+                                      value={editCouponValue}
+                                      onChange={(e) => setEditCouponValue(Number(e.target.value))}
+                                      className="w-20 px-2 py-1 rounded-lg border border-[var(--accent)]/40 bg-[var(--bg-primary)] text-xs font-mono"
+                                    />
+                                    <span className="text-[11px] font-bold">
+                                      {cp.discountType === 'PERCENTAGE' ? '%' : 'ARS'}
+                                    </span>
+                                  </div>
+                                </td>
+                                <td className="p-2.5">
+                                  <input
+                                    type="number"
+                                    min={1}
+                                    placeholder="Ilimitado"
+                                    value={editCouponMaxUses}
+                                    onChange={(e) => setEditCouponMaxUses(e.target.value)}
+                                    className="w-24 px-2 py-1 rounded-lg border border-[var(--accent)]/40 bg-[var(--bg-primary)] text-xs font-mono"
+                                  />
+                                  <div className="text-[10px] text-[var(--text-muted)] mt-0.5">
+                                    Usados: {cp.redemptionsCount}
+                                  </div>
+                                </td>
+                                <td className="p-2.5">
+                                  <label className="inline-flex items-center gap-1.5 text-[11px] font-bold cursor-pointer">
+                                    <input
+                                      type="checkbox"
+                                      checked={editCouponActive}
+                                      onChange={(e) => setEditCouponActive(e.target.checked)}
+                                      className="accent-[var(--accent)]"
+                                    />
+                                    {editCouponActive ? 'Activo' : 'Pausado'}
+                                  </label>
+                                </td>
+                                <td className="p-2.5 text-right">
+                                  <div className="inline-flex items-center gap-1.5">
+                                    <button
+                                      type="button"
+                                      onClick={() => void handleSaveCoupon(cp.id)}
+                                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[var(--accent)] text-white text-[11px] font-bold"
+                                    >
+                                      <Save className="h-3 w-3" />
+                                      Guardar
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => setEditingCouponId(null)}
+                                      className="px-2.5 py-1 rounded-lg border border-[var(--glass-border)] text-[11px] font-bold text-[var(--text-muted)]"
+                                    >
+                                      Cancelar
+                                    </button>
+                                  </div>
+                                </td>
+                              </tr>
+                            );
+                          }
+
+                          return (
+                            <tr key={cp.id}>
+                              <td className="p-3">
+                                <div className="font-mono font-extrabold text-[var(--text-primary)]">
+                                  {cp.code}
+                                </div>
+                                {cp.description && (
+                                  <div className="text-[10px] text-[var(--text-muted)]">
+                                    {cp.description}
+                                  </div>
+                                )}
+                              </td>
+                              <td className="p-3 font-mono font-bold">
+                                {cp.discountValue}
+                                {cp.discountType === 'PERCENTAGE' ? '%' : ' ARS'}
+                              </td>
+                              <td className="p-3 font-mono">
+                                <span>
+                                  {cp.redemptionsCount} / {cp.maxRedemptions ?? '∞'}
+                                </span>
+                                {remaining !== null && (
+                                  <span
+                                    className={`ml-2 text-[10px] font-bold ${
+                                      remaining === 0
+                                        ? 'text-rose-500'
+                                        : 'text-emerald-600 dark:text-emerald-400'
+                                    }`}
+                                  >
+                                    ({remaining} disp.)
+                                  </span>
+                                )}
+                              </td>
+                              <td className="p-3">
+                                <button
+                                  type="button"
+                                  onClick={() => void handleToggleCouponActive(cp)}
+                                  className={`text-[10px] px-2 py-0.5 rounded-full font-bold ${
+                                    cp.isActive
+                                      ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                                      : 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                                  }`}
+                                >
+                                  {cp.isActive ? 'ACTIVO' : 'PAUSADO'}
+                                </button>
+                              </td>
+                              <td className="p-3 text-right">
+                                <div className="inline-flex items-center gap-1.5">
+                                  <button
+                                    type="button"
+                                    onClick={() => startEditCoupon(cp)}
+                                    className="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-[var(--glass-border)] hover:border-[var(--accent)] text-[11px] font-bold"
+                                    title="Editar cupón"
+                                  >
+                                    <Edit3 className="h-3 w-3" />
+                                    Editar
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => void handleDeleteCoupon(cp)}
+                                    className="p-1.5 rounded-lg border border-rose-500/20 text-rose-500 hover:bg-rose-500/10"
+                                    title="Eliminar cupón"
+                                    aria-label={`Eliminar cupón ${cp.code}`}
+                                  >
+                                    <Trash2 className="h-3.5 w-3.5" />
+                                  </button>
+                                </div>
+                              </td>
+                            </tr>
+                          );
+                        })
+                      )}
+                    </tbody>
+                  </table>
                 </div>
               </div>
 
@@ -1350,6 +1796,40 @@ export function AdminDashboardClient({ role }: { role: 'ADMIN' | 'TEACHER' }) {
                 </form>
               </div>
 
+              {lastGeneratedActionLink && (
+                <div className="p-4 rounded-2xl border border-[var(--accent)]/40 bg-[var(--accent)]/5 flex flex-wrap items-center justify-between gap-3 text-xs">
+                  <div className="min-w-0 flex-1 space-y-0.5">
+                    <div className="font-bold text-[var(--text-primary)]">
+                      {lastGeneratedActionLink.label}
+                    </div>
+                    <div className="font-mono text-[11px] text-[var(--text-secondary)] break-all">
+                      {lastGeneratedActionLink.url}
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        void navigator.clipboard.writeText(lastGeneratedActionLink.url);
+                        setNotice('Enlace copiado al portapapeles.');
+                      }}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--accent)] text-white font-bold"
+                    >
+                      <Copy className="h-3.5 w-3.5" />
+                      Copiar enlace
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setLastGeneratedActionLink(null)}
+                      className="p-1.5 rounded-lg border border-[var(--glass-border)] text-[var(--text-muted)]"
+                      aria-label="Cerrar enlace generado"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                </div>
+              )}
+
               <div className="bg-[var(--bg-secondary)] border border-[var(--glass-border)] rounded-2xl overflow-x-auto">
                 <table className="w-full text-left text-xs">
                   <thead className="bg-[var(--bg-primary)] text-[var(--text-muted)] uppercase text-[10px]">
@@ -1358,39 +1838,77 @@ export function AdminDashboardClient({ role }: { role: 'ADMIN' | 'TEACHER' }) {
                       <th className="p-3">Email</th>
                       <th className="p-3">Rol</th>
                       <th className="p-3">Estado</th>
+                      <th className="p-3 text-right">Acciones</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[var(--glass-border)]">
-                    {data.users.map((u) => (
-                      <tr key={u.id}>
-                        <td className="p-3 font-bold">
-                          {u.firstName} {u.lastName}
-                        </td>
-                        <td className="p-3">{u.email}</td>
-                        <td className="p-3">
-                          <select
-                            value={u.role}
-                            onChange={(e) => void handleUpdateUser(u.id, { role: e.target.value })}
-                            className="px-2 py-1 rounded border border-[var(--glass-border)] bg-[var(--bg-primary)]"
-                          >
-                            <option value="STUDENT">STUDENT</option>
-                            <option value="TEACHER">TEACHER</option>
-                            <option value="ADMIN">ADMIN</option>
-                          </select>
-                        </td>
-                        <td className="p-3">
-                          <select
-                            value={u.status}
-                            onChange={(e) => void handleUpdateUser(u.id, { status: e.target.value })}
-                            className="px-2 py-1 rounded border border-[var(--glass-border)] bg-[var(--bg-primary)]"
-                          >
-                            <option value="ACTIVE">ACTIVE</option>
-                            <option value="PENDING_VERIFICATION">PENDING_VERIFICATION</option>
-                            <option value="SUSPENDED">SUSPENDED</option>
-                          </select>
-                        </td>
-                      </tr>
-                    ))}
+                    {data.users.map((u) => {
+                      const busy = userActionLoadingId?.startsWith(`${u.id}:`) ?? false;
+                      return (
+                        <tr key={u.id}>
+                          <td className="p-3 font-bold">
+                            {u.firstName} {u.lastName}
+                          </td>
+                          <td className="p-3">{u.email}</td>
+                          <td className="p-3">
+                            <select
+                              value={u.role}
+                              onChange={(e) => void handleUpdateUser(u.id, { role: e.target.value })}
+                              className="px-2 py-1 rounded border border-[var(--glass-border)] bg-[var(--bg-primary)]"
+                            >
+                              <option value="STUDENT">STUDENT</option>
+                              <option value="TEACHER">TEACHER</option>
+                              <option value="ADMIN">ADMIN</option>
+                            </select>
+                          </td>
+                          <td className="p-3">
+                            <select
+                              value={u.status}
+                              onChange={(e) => void handleUpdateUser(u.id, { status: e.target.value })}
+                              className="px-2 py-1 rounded border border-[var(--glass-border)] bg-[var(--bg-primary)]"
+                            >
+                              <option value="ACTIVE">ACTIVE</option>
+                              <option value="PENDING_VERIFICATION">PENDING_VERIFICATION</option>
+                              <option value="SUSPENDED">SUSPENDED</option>
+                            </select>
+                          </td>
+                          <td className="p-3">
+                            <div className="flex items-center justify-end gap-1.5">
+                              <button
+                                type="button"
+                                disabled={busy}
+                                onClick={() => void handleUserEmailAction(u, 'SEND_VERIFICATION')}
+                                className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg border border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 text-[11px] font-bold disabled:opacity-50"
+                                title="Reenviar enlace para verificar cuenta"
+                              >
+                                <Mail className="h-3 w-3" />
+                                Verificar
+                              </button>
+                              <button
+                                type="button"
+                                disabled={busy}
+                                onClick={() => void handleUserEmailAction(u, 'SEND_PASSWORD_RESET')}
+                                className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg border border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300 text-[11px] font-bold disabled:opacity-50"
+                                title="Enviar enlace para cambiar / blanquear contraseña"
+                              >
+                                <KeyRound className="h-3 w-3" />
+                                Blanquear
+                              </button>
+                              <button
+                                type="button"
+                                disabled={busy}
+                                onClick={() => void handleDeleteUser(u)}
+                                className="p-1.5 rounded-lg border border-rose-500/20 text-rose-500 hover:bg-rose-500/10 disabled:opacity-50"
+                                title="Eliminar usuario"
+                                aria-label={`Eliminar a ${u.email}`}
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>
