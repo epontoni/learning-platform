@@ -1,0 +1,31 @@
+# Convergencia Absoluta y Uniforme
+
+Para derivar e integrar series de potencias término a término, se requiere la noción de **convergencia uniforme**.
+
+## Criterio M de Weierstrass
+
+Sea $\sum_{n=1}^\infty u_n(z)$ una serie de funciones en una región $R$. Si existen constantes positivas $M_n$ tales que:
+
+$$|u_n(z)| \leq M_n \quad \forall z \in R, \quad \text{y} \quad \sum_{n=1}^\infty M_n < \infty$$
+
+entonces la serie converge **absoluta y uniformemente** en $R$.
+
+## Teorema de Continuidad de la Suma
+
+Si una serie de funciones continuas $\sum_{n=1}^\infty f_n(z)$ converge uniformemente a una función suma $S(z)$ en un conjunto $E$, entonces $S(z)$ es **continua** en $E$.
+
+---
+
+## Cuestionario
+
+<QuizMultipleChoice 
+  question="¿Qué condición garantiza el Criterio M de Weierstrass sobre una serie de funciones complejas?"
+  options={[
+    "Convergencia absoluta y uniforme en la región.",
+    "Convergencia condicional exclusivamente.",
+    "Divergencia en la frontera.",
+    "Que la suma sea igual a cero."
+  ]}
+  correctIndex={0}
+  explanation="El criterio M de Weierstrass acota los términos por una serie numérica convergente, lo cual asegura tanto la convergencia absoluta como la convergencia uniforme."
+/>

@@ -1,0 +1,29 @@
+# Derivadas de las Funciones Analíticas
+
+A diferencia de las funciones de variable real (donde una función diferenciable una vez no tiene por qué tener segunda derivada), **toda función analítica en variable compleja es infinitamente diferenciable**.
+
+## Teorema de las Derivadas de Cauchy
+
+Si $f$ es analítica sobre y dentro de un contorno cerrado simple $C$, entonces $f$ tiene derivadas de todos los órdenes en cualquier punto interior $z_0$, dadas por:
+
+$$f^{(n)}(z_0) = \frac{n!}{2\pi i} \oint_C \frac{f(z)}{(z - z_0)^{n+1}} \, dz, \quad n = 1, 2, 3, \dots$$
+
+## Consecuencia Crucial
+
+Si una función es analítica en un dominio, todas sus derivadas sucesivas $f', f'', f''', \dots$ son también analíticas en dicho dominio.
+
+---
+
+## Cuestionario
+
+<QuizMultipleChoice 
+  question="¿Cuántas veces es derivable una función que es analítica en un dominio D?"
+  options={[
+    "Infinitas veces (posee derivadas de cualquier orden).",
+    "Exactamente una vez.",
+    "Hasta el orden que permita su función componente u(x, y).",
+    "Dos veces como máximo."
+  ]}
+  correctIndex={0}
+  explanation="En variable compleja, la existencia de una primera derivada implica automáticamente la existencia de derivadas continuas de todos los órdenes n."
+/>

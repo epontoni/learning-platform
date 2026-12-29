@@ -1,0 +1,29 @@
+# Primitivas e Independencia de la Trayectoria
+
+En estrecha analogía con el Teorema Fundamental del Cálculo en una variable real, la existencia de una primitiva en variable compleja garantiza que la integral no dependa de la trayectoria.
+
+## Teorema Fundamental de Integración
+
+Sea $f(z)$ continua en un dominio $D$. Si $f$ posee una **primitiva** $F(z)$ en $D$ (tal que $F'(z) = f(z)$ para todo $z \in D$), entonces:
+
+1. Para cualquier contorno $C$ en $D$ que empiece en $z_1$ y termine en $z_2$:
+   $$\int_C f(z) \, dz = F(z_2) - F(z_1)$$
+
+2. Para todo contorno cerrado $C$ contenido en $D$:
+   $$\oint_C f(z) \, dz = 0$$
+
+---
+
+## Cuestionario
+
+<QuizMultipleChoice 
+  question="Si f(z) = 3z² en todo C, ¿cuál es el valor de ∫_C f(z) dz a lo largo de cualquier contorno que conecte 0 con 1 + i?"
+  options={[
+    "(1 + i)³",
+    "3(1 + i)",
+    "0",
+    "2i"
+  ]}
+  correctIndex={0}
+  explanation="La primitiva de 3z² es F(z) = z³. Evaluando en los extremos: F(1 + i) - F(0) = (1 + i)³."
+/>

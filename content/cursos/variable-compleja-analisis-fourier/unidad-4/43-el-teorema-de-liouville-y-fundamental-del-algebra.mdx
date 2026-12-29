@@ -1,0 +1,32 @@
+# Teorema de Liouville y Teorema Fundamental del Álgebra
+
+La desigualdad de Cauchy para las derivadas permite demostrar dos de los teoremas más bellos de la matemática.
+
+## Teorema de Liouville
+
+> Toda **función entera y acotada** en todo el plano complejo $\mathbb{C}$ es **constante**.
+>
+> $$\big( f \text{ entera y } |f(z)| \leq M \; \forall z \in \mathbb{C} \big) \implies f(z) = c$$
+
+## Demostración del Teorema Fundamental del Álgebra
+
+El Teorema Fundamental del Álgebra establece que todo polinomio $P(z) = a_n z^n + \dots + a_0$ ($n \geq 1, a_n \neq 0$) tiene al menos una raíz en $\mathbb{C}$.
+
+*Demostración mediante Liouville*:
+Si $P(z)$ no tuviera raíces, la función recíproca $f(z) = \frac{1}{P(z)}$ sería una función entera. Dado que $|P(z)| \to \infty$ cuando $|z| \to \infty$, $f(z)$ resultaría acotada en todo $\mathbb{C}$. Por el Teorema de Liouville, $f(z)$ tendría que ser constante, contradiciendo que el grado sea $n \geq 1$. Por lo tanto, $P(z)$ debe tener al menos una raíz.
+
+---
+
+## Cuestionario
+
+<QuizMultipleChoice 
+  question="Según el Teorema de Liouville, si una función entera f(z) satisface |f(z)| ≤ 100 para todo z ∈ C, ¿qué se puede afirmar?"
+  options={[
+    "Que f(z) es una función constante.",
+    "Que f(z) es un polinomio de grado 100.",
+    "Que f(z) no tiene derivadas de orden superior.",
+    "Que f(z) se anula en el origen."
+  ]}
+  correctIndex={0}
+  explanation="Toda función entera que esté acotada globalmente en C es obligatoriamente constante."
+/>

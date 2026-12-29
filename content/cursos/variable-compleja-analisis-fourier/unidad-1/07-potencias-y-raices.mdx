@@ -1,0 +1,37 @@
+# Potencias y Raíces de Números Complejos
+
+A partir de la fórmula de Euler se deducen métodos directos y elegantes para calcular potencias enteras y raíces $n$-ésimas de números complejos.
+
+## Fórmula de De Moivre
+
+Para cualquier entero $n \in \mathbb{Z}$:
+
+$$(\cos\theta + i\sin\theta)^n = \cos(n\theta) + i\sin(n\theta)$$
+
+O en notación exponencial:
+
+$$(e^{i\theta})^n = e^{in\theta}$$
+
+## Raíces $n$-ésimas de un Número Complejo
+
+Dado $z_0 = r_0 e^{i\theta_0} \neq 0$, las $n$ soluciones distintas de la ecuación $z^n = z_0$ vienen dadas por:
+
+$$c_k = r_0^{1/n} \exp\left(i\frac{\theta_0 + 2k\pi}{n}\right), \quad k = 0, 1, 2, \dots, n-1$$
+
+Geométricamente, las $n$ raíces se distribuyen equitativamente en los vértices de un polígono regular de $n$ lados inscrito en una circunferencia de radio $r_0^{1/n}$ centrada en el origen.
+
+---
+
+## Cuestionario
+
+<QuizMultipleChoice 
+  question="¿Cuántas raíces cúbicas distintas tiene el número complejo z = 1 en el plano complejo?"
+  options={[
+    "3",
+    "1",
+    "2",
+    "Infinitas"
+  ]}
+  correctIndex={0}
+  explanation="Todo número complejo no nulo tiene exactamente n raíces n-ésimas distintas en C. Para z = 1 y n = 3, son 1, e^(2πi/3) y e^(4πi/3)."
+/>

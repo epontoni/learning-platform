@@ -1,0 +1,31 @@
+# Lema Preliminar de Goursat
+
+Para demostrar el Teorema de Cauchy sin asumir la continuidad previa de las derivadas parciales, Goursat empleó un refinado método de subdivisión de regiones en triángulos o cuadrados.
+
+## El Lema de Subdivisión
+
+Dado un triángulo o rectángulo $R$ sobre el cual $f$ es analítica, $R$ se subdivide sucesivamente en 4 subtriángulos congruentes $R_1, R_2, R_3, R_4$:
+
+$$\oint_{\partial R} f(z) \, dz = \sum_{k=1}^4 \oint_{\partial R_k} f(z) \, dz$$
+
+Por la desigualdad triangular:
+
+$$\left| \oint_{\partial R} f(z) \, dz \right| \leq 4 \max_k \left| \oint_{\partial R_k} f(z) \, dz \right|$$
+
+Iterando este proceso se obtiene una sucesión anidada de rectángulos cerrados que convergen a un único punto $z_0$, donde la linealización por derivabilidad domina el comportamiento asintótico.
+
+---
+
+## Cuestionario
+
+<QuizMultipleChoice 
+  question="¿Qué técnica geométrica introduce Goursat para probar el teorema sin asumir la continuidad de f'?"
+  options={[
+    "Subdivisión recursiva en mallas de cuadrados o triángulos y el lema de encaje de Cantor.",
+    "La transformada rápida de Fourier.",
+    "El método de los multiplicadores de Lagrange.",
+    "Coordenadas esféricas en cuatro dimensiones."
+  ]}
+  correctIndex={0}
+  explanation="Goursat divide sucesivamente el polígono en cuatro partes iguales creando una sucesión encajada de compactos que convergen a un punto."
+/>

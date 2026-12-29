@@ -1,0 +1,33 @@
+# El Teorema de Cauchy-Goursat
+
+El **Teorema de Cauchy-Goursat** es uno de los teoremas angulares de la teoría de funciones analíticas.
+
+## Enunciado del Teorema
+
+> Si una función $f(z)$ es **analítica** en todos los puntos interiores y sobre un contorno cerrado simple $C$, entonces:
+>
+> $$\oint_C f(z) \, dz = 0$$
+
+## Perspectiva Histórica
+
+Augustin-Louis Cauchy demostró inicialmente el resultado asumiendo que la derivada $f'(z)$ era continua, utilizando el Teorema de Green en el plano:
+
+$$\oint_C (u\,dx - v\,dy) = \iint_R (-v_x - u_y)\,dx\,dy = 0$$
+
+Décadas más tarde, **Édouard Goursat** eliminó la hipótesis restrictiva de continuidad de $f'$, demostrando que basta con que la función sea analítica (derivable).
+
+---
+
+## Cuestionario
+
+<QuizMultipleChoice 
+  question="¿Cuál es la conclusión del Teorema de Cauchy-Goursat para una función analítica f(z) en un contorno cerrado simple C y su interior?"
+  options={[
+    "∮_C f(z) dz = 0",
+    "∮_C f(z) dz = 2πi",
+    "∮_C f(z) dz = f'(0)",
+    "∮_C f(z) dz = 1"
+  ]}
+  correctIndex={0}
+  explanation="El Teorema de Cauchy-Goursat afirma que la integral cerrada de una función analítica en un dominio simplemente conexo es idénticamente cero."
+/>

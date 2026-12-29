@@ -7,12 +7,18 @@ import { Search, Filter } from 'lucide-react';
 
 interface Course {
   id: string;
+  slug?: string;
   title: string;
   description: string;
   category: string;
+  categories?: string[];
   difficulty: string;
   active?: boolean;
   entryPoint?: string;
+  totalLessons?: number;
+  priceCents?: number;
+  currency?: string;
+  accessMode?: string;
 }
 
 interface CourseGridProps {
@@ -26,7 +32,7 @@ export function CourseGrid({
   initialCourses,
   initialTab = 'todos',
   showTabs = true,
-  showFilters = true
+  showFilters = true,
 }: CourseGridProps) {
   const { isLoaded, progress } = useProgress();
   const [search, setSearch] = React.useState('');
@@ -34,87 +40,72 @@ export function CourseGrid({
   const [selectedDifficulty, setSelectedDifficulty] = React.useState('Todos');
   const [activeTab, setActiveTab] = React.useState<'todos' | 'en-curso' | 'finalizados'>(initialTab);
 
-  // Total topics mapping per course
-  const totalTopicsMap: { [id: string]: number } = {
-    algebra: 2,
-    calculo: 2,
-    numeros: 1,
-    "geometria-diferencial": 7,
-  };
-
-  const categories = ['Todos', ...Array.from(new Set(initialCourses.map(c => c.category)))];
+  const categories = [
+    'Todos',
+    ...Array.from(
+      new Set(
+        initialCourses.flatMap((c) =>
+          c.categories && c.categories.length > 0 ? c.categories : [c.category]
+        )
+      )
+    ),
+  ];
   const difficulties = ['Todos', 'Principiante', 'Intermedio', 'Avanzado'];
 
-  const getCourseProgressStats = (courseId: string) => {
-    const total = totalTopicsMap[courseId] || 2;
-    if (!isLoaded) return { completed: 0, total, percent: 0 };
-    const completed = Object.keys(progress).filter(key => {
-      return key.startsWith(`${courseId}/`) && progress[key].isCompleted;
-    }).length;
+  const getCourseProgressStats = (course: Course) => {
+    // Always uses real lesson counts from DB / filesystem metadata (no stale hardcoded map!)
+    const total = course.totalLessons ?? 0;
+    if (!isLoaded || total === 0) return { completed: 0, total, percent: 0 };
+    const slug = course.slug || course.id;
+    const completed = Object.keys(progress).filter(
+      (key) => key.startsWith(`${slug}/`) && progress[key].isCompleted
+    ).length;
     const percent = Math.min(Math.round((completed / total) * 100), 100);
     return { completed, total, percent };
   };
 
-  const filteredCourses = initialCourses.filter(course => {
-    const { percent } = getCourseProgressStats(course.id);
-    
-    // In "My Courses" view (showTabs=true, showFilters=false), 'todos' tab should only show started courses
+  const filteredCourses = initialCourses.filter((course) => {
+    const { percent } = getCourseProgressStats(course);
     if (showTabs && !showFilters && activeTab === 'todos' && percent === 0) return false;
-
-    // Tab filter
     if (activeTab === 'en-curso' && (percent === 0 || percent === 100)) return false;
     if (activeTab === 'finalizados' && percent < 100) return false;
 
-    const matchesSearch = course.title.toLowerCase().includes(search.toLowerCase()) || 
-                          course.description.toLowerCase().includes(search.toLowerCase());
-    const matchesCategory = selectedCategory === 'Todos' || course.category === selectedCategory;
-    const matchesDifficulty = selectedDifficulty === 'Todos' || course.difficulty === selectedDifficulty;
-    
+    const matchesSearch =
+      course.title.toLowerCase().includes(search.toLowerCase()) ||
+      course.description.toLowerCase().includes(search.toLowerCase());
+    const courseCats =
+      course.categories && course.categories.length > 0 ? course.categories : [course.category];
+    const matchesCategory = selectedCategory === 'Todos' || courseCats.includes(selectedCategory);
+    const matchesDifficulty =
+      selectedDifficulty === 'Todos' || course.difficulty === selectedDifficulty;
+
     return matchesSearch && matchesCategory && matchesDifficulty;
   });
 
   return (
     <div className="space-y-8">
-      {/* Tabs like DigitalHouse (En curso, Finalizados, Todos) */}
       {showTabs && (
-        <div className="flex space-x-2 border-b border-[var(--glass-border)] pb-1">
-          <button
-            onClick={() => setActiveTab('todos')}
-            className={`px-4 py-2 text-sm font-bold transition-all rounded-lg ${
-              activeTab === 'todos'
-                ? 'bg-[var(--accent)] text-white'
-                : 'text-[var(--text-secondary)] hover:bg-[var(--bg-tertiary)]'
-            }`}
-          >
-            Todos los cursos
-          </button>
-          <button
-            onClick={() => setActiveTab('en-curso')}
-            className={`px-4 py-2 text-sm font-bold transition-all rounded-lg ${
-              activeTab === 'en-curso'
-                ? 'bg-[var(--accent)] text-white'
-                : 'text-[var(--text-secondary)] hover:bg-[var(--bg-tertiary)]'
-            }`}
-          >
-            En curso
-          </button>
-          <button
-            onClick={() => setActiveTab('finalizados')}
-            className={`px-4 py-2 text-sm font-bold transition-all rounded-lg ${
-              activeTab === 'finalizados'
-                ? 'bg-[var(--accent)] text-white'
-                : 'text-[var(--text-secondary)] hover:bg-[var(--bg-tertiary)]'
-            }`}
-          >
-            Finalizados
-          </button>
+        <div className="flex flex-wrap gap-2 border-b border-[var(--glass-border)] pb-2">
+          {(['todos', 'en-curso', 'finalizados'] as const).map((tab) => (
+            <button
+              key={tab}
+              type="button"
+              onClick={() => setActiveTab(tab)}
+              className={`px-4 py-2 text-sm font-bold transition-all rounded-lg ${
+                activeTab === tab
+                  ? 'bg-[var(--accent)] text-white'
+                  : 'text-[var(--text-secondary)] hover:bg-[var(--bg-tertiary)]'
+              }`}
+            >
+              {tab === 'todos' ? 'Todos los cursos' : tab === 'en-curso' ? 'En curso' : 'Finalizados'}
+            </button>
+          ))}
         </div>
       )}
 
-      {/* Search and Filters panel */}
       {showFilters && (
-        <div className="bg-[var(--bg-secondary)] border border-[var(--glass-border)] p-5 rounded-2xl flex flex-col md:flex-row gap-4 items-center justify-between shadow-sm">
-          <div className="relative w-full md:max-w-md">
+        <div className="bg-[var(--bg-secondary)] border border-[var(--glass-border)] p-5 rounded-2xl flex flex-col lg:flex-row gap-4 items-start lg:items-center justify-between shadow-sm">
+          <div className="relative w-full lg:max-w-sm">
             <Search className="absolute left-3 top-3 h-4 w-4 text-[var(--text-muted)]" />
             <input
               type="text"
@@ -125,99 +116,103 @@ export function CourseGrid({
             />
           </div>
 
-          <div className="flex flex-wrap gap-4 w-full md:w-auto">
-            {/* Category Filter */}
-            <div className="flex items-center space-x-2">
+          <div className="flex flex-wrap gap-4 w-full lg:w-auto">
+            <div className="flex flex-wrap items-center gap-1.5">
               <span className="text-xs font-semibold text-[var(--text-muted)] flex items-center gap-1">
                 <Filter className="h-3 w-3" /> Categoría:
               </span>
-              <div className="flex gap-1">
-                {categories.map(cat => (
-                  <button
-                    key={cat}
-                    onClick={() => setSelectedCategory(cat)}
-                    className={`px-2.5 py-1 text-xs font-semibold rounded-lg transition-all ${
-                      selectedCategory === cat
-                        ? 'bg-[var(--accent)] text-white'
-                        : 'bg-[var(--bg-tertiary)] text-[var(--text-secondary)] hover:bg-[var(--bg-primary)]'
-                    }`}
-                  >
-                    {cat}
-                  </button>
-                ))}
-              </div>
+              {categories.map((cat) => (
+                <button
+                  key={cat}
+                  type="button"
+                  onClick={() => setSelectedCategory(cat)}
+                  className={`px-2.5 py-1 text-xs font-semibold rounded-lg transition-all ${
+                    selectedCategory === cat
+                      ? 'bg-[var(--accent)] text-white'
+                      : 'bg-[var(--bg-tertiary)] text-[var(--text-secondary)] hover:bg-[var(--bg-primary)]'
+                  }`}
+                >
+                  {cat}
+                </button>
+              ))}
             </div>
 
-            {/* Difficulty Filter */}
-            <div className="flex items-center space-x-2">
+            <div className="flex flex-wrap items-center gap-1.5">
               <span className="text-xs font-semibold text-[var(--text-muted)]">Dificultad:</span>
-              <div className="flex gap-1">
-                {difficulties.map(diff => (
-                  <button
-                    key={diff}
-                    onClick={() => setSelectedDifficulty(diff)}
-                    className={`px-2.5 py-1 text-xs font-semibold rounded-lg transition-all ${
-                      selectedDifficulty === diff
-                        ? 'bg-[var(--accent)] text-white'
-                        : 'bg-[var(--bg-tertiary)] text-[var(--text-secondary)] hover:bg-[var(--bg-primary)]'
-                    }`}
-                  >
-                    {diff}
-                  </button>
-                ))}
-              </div>
+              {difficulties.map((diff) => (
+                <button
+                  key={diff}
+                  type="button"
+                  onClick={() => setSelectedDifficulty(diff)}
+                  className={`px-2.5 py-1 text-xs font-semibold rounded-lg transition-all ${
+                    selectedDifficulty === diff
+                      ? 'bg-[var(--accent)] text-white'
+                      : 'bg-[var(--bg-tertiary)] text-[var(--text-secondary)] hover:bg-[var(--bg-primary)]'
+                  }`}
+                >
+                  {diff}
+                </button>
+              ))}
             </div>
           </div>
         </div>
       )}
 
-      {/* Courses Grid */}
       {filteredCourses.length === 0 ? (
         showTabs && !showFilters ? (
           <div className="text-center py-16 border border-dashed border-[var(--glass-border)] rounded-2xl bg-[var(--bg-secondary)]/30 space-y-4 w-full">
-            <p className="text-sm text-[var(--text-secondary)] font-medium">Aún no tienes certificaciones cursando en esta categoría.</p>
-            <p className="text-xs text-[var(--text-muted)]">Los cursos que comiences a estudiar aparecerán organizados aquí.</p>
-            <div className="pt-2">
-              <Link
-                href="/explorar"
-                className="inline-flex items-center space-x-2 px-5 py-2.5 bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white text-xs font-bold rounded-xl transition-all shadow-md shadow-[var(--accent)]/10"
-              >
-                Explorar Catálogo de Cursos
-              </Link>
-            </div>
+            <p className="text-sm text-[var(--text-secondary)] font-medium">
+              Aún no tenés cursos iniciados en esta categoría.
+            </p>
+            <p className="text-xs text-[var(--text-muted)]">
+              Los cursos que comiences a estudiar aparecerán organizados aquí.
+            </p>
+            <Link
+              href="/explorar"
+              className="inline-flex items-center px-5 py-2.5 bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white text-xs font-bold rounded-xl transition-all"
+            >
+              Explorar Catálogo de Cursos
+            </Link>
           </div>
         ) : (
           <div className="text-center py-12 border border-dashed border-[var(--glass-border)] rounded-2xl bg-[var(--bg-secondary)]/50">
-            <p className="text-sm text-[var(--text-muted)]">No se encontraron cursos con los criterios seleccionados.</p>
+            <p className="text-sm text-[var(--text-muted)]">
+              No se encontraron cursos con los criterios seleccionados.
+            </p>
           </div>
         )
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {filteredCourses.map(course => {
-            const { completed, total, percent } = getCourseProgressStats(course.id);
+          {filteredCourses.map((course) => {
+            const { completed, total, percent } = getCourseProgressStats(course);
+            const slug = course.slug || course.id;
             const radius = 18;
             const circumference = 2 * Math.PI * radius;
             const strokeDashoffset = circumference - (circumference * percent) / 100;
 
             return (
               <div
-                key={course.id}
+                key={slug}
                 className="group bg-[var(--bg-secondary)] border border-[var(--glass-border)] rounded-2xl p-6 flex flex-col justify-between hover:shadow-md hover:border-[var(--accent)]/30 transition-all duration-300 relative overflow-hidden"
               >
-                {/* Visual Top Decorative Accent line like DigitalHouse layout */}
                 <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-transparent via-[var(--accent)]/10 to-transparent" />
 
-                <div className="flex justify-between items-start">
-                  <div className="space-y-3">
+                <div className="flex justify-between items-start gap-2">
+                  <div className="space-y-2 min-w-0">
                     <span className="text-[10px] uppercase font-bold tracking-wider text-[var(--text-muted)]">
-                      {course.category} • Curso Universitario
+                      {(course.categories && course.categories.length > 0
+                        ? course.categories
+                        : [course.category]
+                      ).join(' · ')}{' '}
+                      • Curso Universitario
                     </span>
-                    <h3 className="text-base font-extrabold text-[var(--text-primary)] leading-snug group-hover:text-[var(--accent)] transition-colors pr-2">
-                      {course.title}
+                    <h3 className="text-base font-extrabold text-[var(--text-primary)] leading-snug group-hover:text-[var(--accent)] transition-colors">
+                      <Link href={`/cursos/${slug}`} className="hover:underline">
+                        {course.title}
+                      </Link>
                     </h3>
                   </div>
 
-                  {/* Circular progress SVG */}
                   <div className="relative w-12 h-12 flex items-center justify-center shrink-0">
                     <svg className="w-12 h-12 transform -rotate-90">
                       <circle
@@ -251,25 +246,29 @@ export function CourseGrid({
                   {course.description}
                 </p>
 
-                <div className="flex items-center justify-between border-t border-[var(--glass-border)] pt-4 mt-auto">
-                  <div className="flex items-center space-x-2">
+                <div className="flex items-center justify-between border-t border-[var(--glass-border)] pt-4 mt-auto gap-2">
+                  <div className="flex items-center gap-2 flex-wrap">
                     <span className="text-[10px] font-semibold bg-[var(--bg-tertiary)] px-2 py-1 rounded-md text-[var(--text-secondary)]">
                       {total} {total === 1 ? 'lección' : 'lecciones'}
                     </span>
                     <span className="text-[10px] font-bold text-[var(--text-muted)]">
-                      {course.difficulty === 'Principiante' ? '∽ Iniciante' : course.difficulty === 'Intermedio' ? '∽ Intermedio' : '↗ Avanzado'}
+                      {course.difficulty === 'Principiante'
+                        ? '∽ Iniciante'
+                        : course.difficulty === 'Intermedio'
+                          ? '∽ Intermedio'
+                          : '↗ Avanzado'}
                     </span>
                   </div>
 
                   {course.active && course.entryPoint ? (
                     <Link
-                      href={course.entryPoint}
-                      className="inline-flex items-center justify-center px-3 py-1.5 bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white text-xs font-bold rounded-lg transition-all"
+                      href={`/cursos/${slug}`}
+                      className="inline-flex items-center justify-center px-3 py-1.5 bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white text-xs font-bold rounded-lg transition-all shrink-0"
                     >
-                      Ver contenido
+                      Ver curso
                     </Link>
                   ) : (
-                    <span className="text-[10px] font-semibold text-[var(--text-muted)] bg-[var(--bg-primary)] px-2.5 py-1 rounded-lg">
+                    <span className="text-[10px] font-semibold text-[var(--text-muted)] bg-[var(--bg-primary)] px-2.5 py-1 rounded-lg shrink-0">
                       Próximamente
                     </span>
                   )}

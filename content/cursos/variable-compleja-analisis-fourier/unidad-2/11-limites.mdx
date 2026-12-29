@@ -1,0 +1,33 @@
+# Límites de Funciones Complejas
+
+La definición de límite en variable compleja formaliza la noción de que $f(z)$ se aproxima a $w_0$ conforme $z$ se acerca a $z_0$ por cualquier dirección en el plano.
+
+## Definición $\varepsilon-\delta$
+
+Sea $f$ una función definida en una vecindad perforada de $z_0$. Decimos que:
+
+$$\lim_{z \to z_0} f(z) = w_0$$
+
+si para cada $\varepsilon > 0$ existe un $\delta > 0$ tal que:
+
+$$0 < |z - z_0| < \delta \implies |f(z) - w_0| < \varepsilon$$
+
+## Dirección de Aproximación
+
+> En los números reales solo existen dos direcciones de aproximación (por la izquierda o por la derecha). En el plano complejo $\mathbb{C}$, existen infinitas trayectorias posibles para acercarse a $z_0$. Si el límite a lo largo de dos trayectorias distintas arroja valores diferentes, el límite no existe.
+
+---
+
+## Cuestionario
+
+<QuizMultipleChoice 
+  question="Si el límite de f(z) cuando z → 0 a lo largo del eje real es 1 y a lo largo del eje imaginario es -1, ¿cuál es el valor del límite?"
+  options={[
+    "El límite no existe.",
+    "0",
+    "1",
+    "-1"
+  ]}
+  correctIndex={0}
+  explanation="Para que el límite exista en C, debe converger al mismo valor único independientemente de la trayectoria seguida hacia z₀."
+/>

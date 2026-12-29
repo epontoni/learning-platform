@@ -1,0 +1,33 @@
+# Integración y Derivación Término a Término
+
+Dentro de su disco abierto de convergencia $|z - z_0| < R$, las series de potencias representan funciones analíticas que pueden diferenciarse e integrarse término a término infinitas veces.
+
+## Teorema de Integración Término a Término
+
+Sea $C$ un contorno en el interior del disco de convergencia de $S(z) = \sum_{n=0}^\infty a_n (z - z_0)^n$ y $g(z)$ continua sobre $C$:
+
+$$\int_C g(z) S(z) \, dz = \sum_{n=0}^\infty a_n \int_C g(z)(z - z_0)^n \, dz$$
+
+## Teorema de Derivación Término a Término
+
+La función suma $S(z)$ es analítica para $|z - z_0| < R$, y su derivada se obtiene derivando cada término individualmente:
+
+$$S'(z) = \sum_{n=1}^\infty n a_n (z - z_0)^{n-1}$$
+
+La serie derivada tiene **exactamente el mismo radio de convergencia** $R$ que la serie original.
+
+---
+
+## Cuestionario
+
+<QuizMultipleChoice 
+  question="¿Qué sucede con el radio de convergencia de una serie de potencias al derivarla término a término?"
+  options={[
+    "Se mantiene idéntico al de la serie original.",
+    "Se reduce a la mitad.",
+    "Se vuelve infinito automáticamente.",
+    "Se duplica."
+  ]}
+  correctIndex={0}
+  explanation="La derivación término a término preserva inalterado el radio de convergencia R en el interior del disco."
+/>

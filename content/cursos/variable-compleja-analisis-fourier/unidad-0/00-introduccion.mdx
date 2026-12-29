@@ -1,0 +1,147 @@
+# Unidad 0: Introducción al Análisis Complejo
+
+Bienvenidos al curso de **Variable Compleja y Análisis de Fourier**. Antes de sumergirnos en el rigor axiomático de las funciones holomorfas, las integrales de contorno y las series armónicas, resulta imprescindible comprender la génesis histórica y la profunda necesidad conceptual que dio origen a los números complejos.
+
+Lejos de ser un mero artificio técnico o una invención arbitraria, los números complejos surgieron como una necesidad ineludible del álgebra para dar sentido a soluciones reales que las herramientas clásicas no lograban alcanzar por caminos directos.
+
+---
+
+## 1. El Nacimiento de los Números Imaginarios
+
+A continuación, visualiza el documental explicativo de *Veritasium en español* sobre la disputa matemática y el dilema algebraico que obligó a la humanidad a aceptar la existencia de $\sqrt{-1}$:
+
+<div className="my-8 aspect-video rounded-xl overflow-hidden shadow-lg border border-slate-200 dark:border-slate-800">
+  <iframe 
+    width="100%" 
+    height="100%" 
+    src="https://www.youtube.com/embed/VN7nipynE0c" 
+    title="Cómo se Inventaron los Números Imaginarios - Veritasium en español" 
+    frameBorder="0" 
+    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" 
+    allowFullScreen
+  ></iframe>
+</div>
+
+---
+
+## 2. Síntesis Histórica: El Surgimiento de los Números Complejos
+
+### El Mito Común: La Ecuación Cuadrática
+
+Existe la creencia popular de que los números complejos surgieron ante la imposibilidad de resolver ecuaciones de segundo grado como:
+
+$$x^2 + 1 = 0 \implies x = \pm\sqrt{-1}$$
+
+Sin embargo, para los matemáticos de la Antigüedad y la Edad Media (desde Diofanto y Al-Juarismi hasta los algebristas del siglo XV), esta ecuación simplemente **no tenía solución**. Si una ecuación cuadrática carecía de raíces reales, se consideraba que el problema geométrico o físico planteado era geométricamente irresoluble o imposible, y se descartaba sin mayores dilemas filosóficos.
+
+### El Verdadero Origen: La Ecuación Cúbica en el Renacimiento
+
+El verdadero punto de inflexión ocurrió durante el Renacimiento italiano en el siglo XVI con la resolución de la **ecuación cúbica deprimida** de la forma:
+
+$$x^3 = px + q$$
+
+En una época en que las fórmulas algebraicas eran secretos profesionales guardados celosamente para ganar duelos matemáticos de honor y cátedras universitarias:
+
+1. **Scipione del Ferro** (alrededor de 1515) encontró el primer método algebraico para resolver un tipo particular de cúbica, revelándolo en su lecho de muerte a su discípulo Antonio Maria Fior.
+2. **Niccolò Fontana (Tartaglia)** redescubrió de forma independiente la solución general de la cúbica en 1535 y venció a Fior en un célebre duelo público.
+3. **Gerolamo Cardano** persuadió a Tartaglia bajo juramento solemne de secreto para que le revelara la regla, pero Cardano luego descubrió que Del Ferro ya la conocía antes. En 1545, Cardano publicó en su obra cumbre, *Ars Magna*, la solución general conocida hoy como la **fórmula de Cardano-Tartaglia**:
+
+$$x = \sqrt[3]{\frac{q}{2} + \sqrt{\frac{q^2}{4} - \frac{p^3}{27}}} + \sqrt[3]{\frac{q}{2} - \sqrt{\frac{q^2}{4} - \frac{p^3}{27}}}$$
+
+### El *Casus Irreducibilis* y la Audacia de Rafael Bombelli
+
+El dilema insuperable surgió al aplicar la fórmula a ecuaciones que claramente poseían raíces reales evidentes. Consideremos el histórico ejemplo de Cardano analizado en detalle por **Rafael Bombelli** en su tratado *L'Algebra* (1572):
+
+$$x^3 = 15x + 4$$
+
+Por simple inspección aritmética se puede comprobar que $x = 4$ es una raíz real exacta:
+
+$$4^3 = 64 \quad \text{y} \quad 15(4) + 4 = 60 + 4 = 64$$
+
+Sin embargo, al sustituir $p = 15$ y $q = 4$ en la fórmula de Cardano, obtenemos:
+
+$$\frac{q^2}{4} - \frac{p^3}{27} = \frac{16}{4} - \frac{3375}{27} = 4 - 125 = -121$$
+
+Lo que conducía a la misteriosa expresión:
+
+$$x = \sqrt[3]{2 + \sqrt{-121}} + \sqrt[3]{2 - \sqrt{-121}}$$
+
+Los matemáticos se enfrentaban a una paradoja radical: **la fórmula requería transitar por cantidades con raíces cuadradas de números negativos para llegar a una solución real que ya se sabía que existía**. A este escenario se le denominó el *casus irreducibilis* (caso irreducible).
+
+Bombelli tuvo lo que él mismo llamó un "pensamiento salvaje": postuló que estas raíces cúbicas debían comportarse como expresiones combinadas que se cancelaran mutuamente. Supuso que:
+
+$$\sqrt[3]{2 + \sqrt{-121}} = a + \sqrt{-b} \quad \text{y} \quad \sqrt[3]{2 - \sqrt{-121}} = a - \sqrt{-b}$$
+
+Al elevar al cubo con $a = 2$ y $b = 1$, verificó algebraicamente:
+
+$$(2 + \sqrt{-1})^3 = 2^3 + 3(2^2)(\sqrt{-1}) + 3(2)(\sqrt{-1})^2 + (\sqrt{-1})^3 = 8 + 12\sqrt{-1} - 6 - \sqrt{-1} = 2 + 11\sqrt{-1} = 2 + \sqrt{-121}$$
+
+$$(2 - \sqrt{-1})^3 = 2 - \sqrt{-121}$$
+
+Al sumar ambas raíces cúbicas:
+
+$$x = (2 + \sqrt{-1}) + (2 - \sqrt{-1}) = 4$$
+
+¡Las partes "imaginarias" se cancelaban exactamente para entregar la raíz real $4$! Los números complejos demostraron así que funcionaban como un **puente indispensable** a través del cual la matemática debía viajar para conectar realidades concretas.
+
+```mermaid
+graph TD
+    A["Ecuación cúbica con soluciones reales: x³ = 15x + 4"] --> B["Fórmula de Cardano-Tartaglia"]
+    B --> C["Aparición de raíces negativas: ∛(2 + √-121) + ∛(2 - √-121)"]
+    C --> D["Aritmética audaz de Rafael Bombelli (1572)"]
+    D --> E["Cancelación de términos imaginarios: (2 + i) + (2 - i)"]
+    E --> F["Solución Real Exacta: x = 4"]
+```
+
+### De "Quimeras" a la Formalización Geométrica y Rigurosa
+
+A pesar del éxito de Bombelli, estos números fueron recibidos con recelo durante más de dos siglos:
+- **René Descartes** (1637) acuñó despectivamente el término *"números imaginarios"*, sugiriendo que solo existían en la imaginación y no en la realidad matemática.
+- **Leonhard Euler** (1748) introdujo el símbolo universal $i = \sqrt{-1}$ y demostró la célebre identidad analítica:
+  $$e^{i\theta} = \cos\theta + i\sin\theta \implies e^{i\pi} + 1 = 0$$
+- **Caspar Wessel** (1797), **Jean-Robert Argand** (1806) y magistralmente **Carl Friedrich Gauss** (1831) dotaron a los números complejos de una sólida interpretación geométrica: un número complejo no es una quimera misteriosa, sino un **punto o vector en el plano bidimensional** donde la multiplicación por $i$ representa una rotación de $90^\circ$ en sentido antihorario.
+- **William Rowan Hamilton** (1837) culminó la fundamentación algebraica al definir rigurosamente a los números complejos como pares ordenados $(a, b) \in \mathbb{R}^2$ sujetos a operaciones aritméticas bien definidas, eliminando cualquier vestigio de duda o misticismo.
+
+---
+
+## 3. La Naturaleza y Geometría de los Números Complejos
+
+En este segundo documental producido por *Math4all*, se profundiza en la estructura geométrica del plano complejo, la elegancia de las transformaciones analíticas y el rol protagónico que desempeñan en la física teórica y el análisis de señales:
+
+<div className="my-8 aspect-video rounded-xl overflow-hidden shadow-lg border border-slate-200 dark:border-slate-800">
+  <iframe 
+    width="100%" 
+    height="100%" 
+    src="https://www.youtube.com/embed/RL_y7CVTao0" 
+    title="Los Números Complejos ¿QUÉ SON? - Documental HD - Math4all" 
+    frameBorder="0" 
+    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" 
+    allowFullScreen
+  ></iframe>
+</div>
+
+---
+
+## Cuestionario Conceptual
+
+Pon a prueba tu comprensión de los hitos históricos y conceptuales del surgimiento de los números complejos:
+
+<QuizMultipleChoice 
+  question="¿Por qué la aparición de los números complejos estuvo históricamente ligada a la resolución de las ecuaciones cúbicas y no a las cuadráticas?"
+  options={[
+    "Porque cuando una ecuación cuadrática arrojaba una raíz negativa se concluía simplemente que no tenía solución, mientras que en las cúbicas la fórmula obligaba a transitar por raíces de negativos para obtener soluciones reales obvias.",
+    "Porque en el Renacimiento italiano se desconocía la fórmula cuadrática general descubierta por Al-Juarismi.",
+    "Porque René Descartes demostró formalmente que las raíces de segundo grado nunca podían ser números imaginarios.",
+    "Porque Carl Friedrich Gauss prohibió el uso de raíces cuadradas negativas en polinomios de grado par."
+  ]}
+  correctIndex={0}
+  explanation="Históricamente, los matemáticos aceptaban con naturalidad que una ecuación cuadrática no tuviera raíces reales. Fue en el 'casus irreducibilis' de la cúbica (como x³ = 15x + 4, cuya raíz real evidente es 4) donde la fórmula de Cardano exigía manipular raíces cuadradas de números negativos, lo que motivó a Bombelli a fundamentar sus reglas operativas."
+/>
+
+---
+
+## Ejercicio de Reflexión
+
+<SemanticEval 
+  prompt="Explica con tus palabras por qué se considera que los números complejos actuaron históricamente como un 'puente analítico' entre el mundo real y el mundo real en el álgebra renacentista."
+/>

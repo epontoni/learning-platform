@@ -1,0 +1,36 @@
+# Regiones en el Plano Complejo
+
+Para desarrollar el cálculo diferencial e integral de variable compleja, es indispensable precisar las nociones topológicas fundamentales en $\mathbb{C}$.
+
+## Conceptos Topológicos Básicos
+
+Sea $z_0 \in \mathbb{C}$ y $\varepsilon > 0$:
+
+- **Vecindad (disco abierto)**: $B(z_0, \varepsilon) = \{z \in \mathbb{C} : |z - z_0| < \varepsilon\}$.
+- **Vecindad perforada**: $0 < |z - z_0| < \varepsilon$.
+- **Punto interior**: Un punto $z_0 \in S$ tal que existe una vecindad de $z_0$ contenida completamente en $S$.
+- **Conjunto abierto**: Un conjunto formado exclusivamente por puntos interiores.
+- **Punto de frontera**: Un punto cuya vecindad contiene al menos un punto de $S$ y al menos un punto fuera de $S$.
+- **Conjunto cerrado**: Un conjunto que contiene a todos sus puntos de frontera.
+
+## Dominios y Regiones
+
+- **Conjunto conexo**: Un conjunto abierto $S$ donde cualquier par de puntos puede unirse mediante una línea poligonal contenida enteramente en $S$.
+- **Dominio**: Todo conjunto abierto y conexo no vacío.
+- **Región**: Un dominio junto con algunos, ninguno o todos sus puntos de frontera.
+
+---
+
+## Cuestionario
+
+<QuizMultipleChoice 
+  question="¿Qué condición define a un dominio en el plano complejo C?"
+  options={[
+    "Ser un conjunto abierto y conexo no vacío.",
+    "Ser un conjunto cerrado y acotado.",
+    "Contener únicamente puntos reales.",
+    "Tener una frontera vacía."
+  ]}
+  correctIndex={0}
+  explanation="Por definición estándar en análisis complejo, un dominio es un conjunto no vacío que es simultáneamente abierto y conexo."
+/>

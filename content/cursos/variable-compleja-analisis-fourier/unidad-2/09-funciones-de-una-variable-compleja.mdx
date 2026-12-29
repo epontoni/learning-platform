@@ -1,0 +1,37 @@
+# Funciones de una Variable Compleja
+
+Una **función de variable compleja** $f$ definida sobre un conjunto $S \subset \mathbb{C}$ es una regla que asigna a cada $z \in S$ un número complejo $w = f(z)$.
+
+## Descomposición en Partes Real e Imaginaria
+
+Escribiendo $z = x + iy$, la función $f(z)$ puede descomponerse de forma única en dos funciones reales de dos variables reales $u(x, y)$ y $v(x, y)$:
+
+$$f(z) = u(x, y) + i v(x, y)$$
+
+donde:
+- $u(x, y) = \text{Re}[f(x + iy)]$
+- $v(x, y) = \text{Im}[f(x + iy)]$
+
+## Ejemplo
+
+Consideremos la función $f(z) = z^2$:
+
+$$f(x + iy) = (x + iy)^2 = (x^2 - y^2) + i(2xy)$$
+
+En este caso, $u(x, y) = x^2 - y^2$ y $v(x, y) = 2xy$.
+
+---
+
+## Cuestionario
+
+<QuizMultipleChoice 
+  question="Para f(z) = z², ¿cuáles son las funciones componentes reales u(x, y) y v(x, y)?"
+  options={[
+    "u(x, y) = x² - y²,  v(x, y) = 2xy",
+    "u(x, y) = x² + y²,  v(x, y) = 0",
+    "u(x, y) = 2xy,      v(x, y) = x² - y²",
+    "u(x, y) = x² - y²,  v(x, y) = -2xy"
+  ]}
+  correctIndex={0}
+  explanation="Al expandir (x + iy)² = x² + 2ixy + i²y² = (x² - y²) + i(2xy), la parte real es x² - y² y la parte imaginaria es 2xy."
+/>

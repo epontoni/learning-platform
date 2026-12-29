@@ -1,0 +1,33 @@
+# Derivadas en el Plano Complejo
+
+La noción de derivada compleja es formalmente idéntica al cociente incremental del cálculo real, pero impone una condición geométrica infinitamente más rigurosa.
+
+## Definición de Derivada Compleja
+
+Sea $f$ una función definida en una vecindad de $z_0$. La **derivada de $f$ en $z_0$**, denotada $f'(z_0)$ o $\frac{df}{dz}(z_0)$, es el límite:
+
+$$f'(z_0) = \lim_{\Delta z \to 0} \frac{f(z_0 + \Delta z) - f(z_0)}{\Delta z}$$
+
+siempre que este límite exista.
+
+## La Restricción Bidimensional
+
+Dado que $\Delta z = \Delta x + i \Delta y$ puede tender a cero siguiendo cualquier trayectoria en el plano complejo, el cociente debe converger al mismo valor idéntico sin importar la dirección tomada.
+
+> Si una función compleja es derivable en un punto, es necesariamente continua en dicho punto. El recíproco no es cierto (por ejemplo, $f(z) = \overline{z}$ es continua en todo $\mathbb{C}$, pero no es derivable en ningún punto).
+
+---
+
+## Cuestionario
+
+<QuizMultipleChoice 
+  question="¿Es derivable la función conjugada f(z) = z̄ en algún punto del plano complejo?"
+  options={[
+    "No, no es derivable en ningún punto de C.",
+    "Sí, es derivable en todo C.",
+    "Solo es derivable en el origen z = 0.",
+    "Solo es derivable sobre el eje real."
+  ]}
+  correctIndex={0}
+  explanation="Al calcular el cociente incremental para z̄ con Δz real se obtiene 1, pero con Δz imaginario puro se obtiene -1. Al diferir según la dirección, no es derivable en ningún punto."
+/>

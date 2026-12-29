@@ -1,0 +1,255 @@
+{
+  "id": "variable-compleja-analisis-fourier",
+  "title": "Variable compleja y Análisis de Fourier",
+  "description": "Estudio riguroso de la teoría de números complejos, funciones analíticas, cálculo diferencial e integral complejo, teorema de Cauchy-Goursat, series de Taylor y Laurent, y sus aplicaciones al análisis armónico.",
+  "units": [
+    {
+      "id": "unidad-0",
+      "title": "Unidad 0: Introducción",
+      "topics": [
+        {
+          "id": "00-introduccion",
+          "title": "0. Introducción"
+        }
+      ]
+    },
+    {
+      "id": "unidad-1",
+      "title": "Unidad 1: Números complejos",
+      "topics": [
+        {
+          "id": "01-definicion",
+          "title": "1. Definición"
+        },
+        {
+          "id": "02-propiedades-algebraicas",
+          "title": "2. Propiedades algebraicas"
+        },
+        {
+          "id": "03-interpretacion-geometrica",
+          "title": "3. Interpretación geométrica"
+        },
+        {
+          "id": "04-desigualdad-triangular",
+          "title": "4. Desigualdad triangular"
+        },
+        {
+          "id": "05-forma-polar",
+          "title": "5. Forma polar"
+        },
+        {
+          "id": "06-forma-exponencial",
+          "title": "6. Forma exponencial"
+        },
+        {
+          "id": "07-potencias-y-raices",
+          "title": "7. Potencias y raíces"
+        },
+        {
+          "id": "08-regiones-en-el-plano-complejo",
+          "title": "8. Regiones en el plano complejo"
+        }
+      ]
+    },
+    {
+      "id": "unidad-2",
+      "title": "Unidad 2: Funciones analíticas",
+      "topics": [
+        {
+          "id": "09-funciones-de-una-variable-compleja",
+          "title": "9. Funciones de una variable compleja"
+        },
+        {
+          "id": "10-aplicaciones",
+          "title": "10. Aplicaciones"
+        },
+        {
+          "id": "11-limites",
+          "title": "11. Límites"
+        },
+        {
+          "id": "12-teoremas-sobre-limites",
+          "title": "12. Teoremas sobre límites"
+        },
+        {
+          "id": "13-limites-y-el-punto-del-infinito",
+          "title": "13. Límites y el punto del infinito"
+        },
+        {
+          "id": "14-continuidad",
+          "title": "14. Continuidad"
+        },
+        {
+          "id": "15-derivadas",
+          "title": "15. Derivadas"
+        },
+        {
+          "id": "16-formulas-de-derivacion",
+          "title": "16. Fórmulas de derivación"
+        },
+        {
+          "id": "17-ecuaciones-de-cauchy-riemann",
+          "title": "17. Ecuaciones de Cauchy-Riemann"
+        },
+        {
+          "id": "18-condiciones-suficientes",
+          "title": "18. Condiciones suficientes"
+        },
+        {
+          "id": "19-coordenadas-polares",
+          "title": "19. Coordenadas polares"
+        },
+        {
+          "id": "20-funciones-analiticas",
+          "title": "20. Funciones analíticas"
+        },
+        {
+          "id": "21-funciones-armonicas",
+          "title": "21. Funciones armónicas"
+        }
+      ]
+    },
+    {
+      "id": "unidad-3",
+      "title": "Unidad 3: Funciones elementales",
+      "topics": [
+        {
+          "id": "22-la-funcion-exponencial",
+          "title": "22. La función exponencial"
+        },
+        {
+          "id": "23-otras-propiedades-de-exp-z",
+          "title": "23. Otras propiedades de exp z"
+        },
+        {
+          "id": "24-funciones-trigonometricas",
+          "title": "24. Funciones trigonométricas"
+        },
+        {
+          "id": "25-funciones-hiperbolicas",
+          "title": "25. Funciones hiperbólicas"
+        },
+        {
+          "id": "26-la-funcion-logaritmo-y-sus-ramas",
+          "title": "26. La función logaritmo y sus ramas"
+        },
+        {
+          "id": "27-otras-propiedades-de-los-logaritmos",
+          "title": "27. Otras propiedades de los logaritmos"
+        },
+        {
+          "id": "28-exponentes-complejos",
+          "title": "28. Exponentes complejos"
+        },
+        {
+          "id": "29-funciones-trigonometricas-e-hiperbolicas-inversas",
+          "title": "29. Funciones trigonométricas e hiperbólicas inversas"
+        }
+      ]
+    },
+    {
+      "id": "unidad-4",
+      "title": "Unidad 4: Integrales",
+      "topics": [
+        {
+          "id": "30-funciones-complejas-wt",
+          "title": "30. Funciones complejas w(t)"
+        },
+        {
+          "id": "31-contornos",
+          "title": "31. Contornos"
+        },
+        {
+          "id": "32-integrales-de-contorno",
+          "title": "32. Integrales de contorno"
+        },
+        {
+          "id": "33-ejemplos",
+          "title": "33. Ejemplos de cálculo de integrales"
+        },
+        {
+          "id": "34-primitivas",
+          "title": "34. Primitivas"
+        },
+        {
+          "id": "35-el-teorema-de-cauchy-goursat",
+          "title": "35. El teorema de Cauchy-Goursat"
+        },
+        {
+          "id": "36-un-lema-preliminar",
+          "title": "36. Un lema preliminar"
+        },
+        {
+          "id": "37-demostracion-del-teorema-de-cauchy-goursat",
+          "title": "37. Demostración del teorema de Cauchy-Goursat"
+        },
+        {
+          "id": "38-dominios-simplemente-y-multiplemente-conexos",
+          "title": "38. Dominios simplemente conexos y múltiplemente conexos"
+        },
+        {
+          "id": "39-la-formula-integral-de-cauchy",
+          "title": "39. La fórmula integral de Cauchy"
+        },
+        {
+          "id": "40-derivadas-de-las-funciones-analiticas",
+          "title": "40. Derivadas de las funciones analíticas"
+        },
+        {
+          "id": "41-el-teorema-de-morera",
+          "title": "41. El teorema de Morera"
+        },
+        {
+          "id": "42-modulos-maximos-de-funciones",
+          "title": "42. Módulos máximos de funciones"
+        },
+        {
+          "id": "43-el-teorema-de-liouville-y-fundamental-del-algebra",
+          "title": "43. El teorema de Liouville y el teorema fundamental del álgebra"
+        }
+      ]
+    },
+    {
+      "id": "unidad-5",
+      "title": "Unidad 5: Series",
+      "topics": [
+        {
+          "id": "44-convergencia-de-sucesiones-y-series",
+          "title": "44. Convergencia de sucesiones y series"
+        },
+        {
+          "id": "45-series-de-taylor",
+          "title": "45. Series de Taylor"
+        },
+        {
+          "id": "46-ejemplos-series-taylor",
+          "title": "46. Ejemplos de series de Taylor"
+        },
+        {
+          "id": "47-series-de-laurent",
+          "title": "47. Series de Laurent"
+        },
+        {
+          "id": "48-ejemplos-series-laurent",
+          "title": "48. Ejemplos de series de Laurent"
+        },
+        {
+          "id": "49-convergencia-absoluta-y-uniforme-de-series-de-potencias",
+          "title": "49. Convergencia absoluta y uniforme de las series de potencias"
+        },
+        {
+          "id": "50-integracion-y-derivacion-de-series-de-potencias",
+          "title": "50. Integración y derivación de series de potencias"
+        },
+        {
+          "id": "51-unicidad-de-las-representaciones-por-series",
+          "title": "51. Unicidad de las representaciones por series"
+        },
+        {
+          "id": "52-multiplicacion-y-division-de-series-de-potencias",
+          "title": "52. Multiplicación y división de series de potencias"
+        }
+      ]
+    }
+  ]
+}

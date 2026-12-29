@@ -1,0 +1,37 @@
+# Otras Propiedades de la Función Exponencial
+
+La función exponencial compleja posee comportamientos cualitativamente muy distintos a su análoga real, principalmente su naturaleza periódica.
+
+## Periodicidad
+
+La función $e^z$ es periódica con período imaginario puro $2\pi i$:
+
+$$e^{z + 2\pi i} = e^z \quad \forall z \in \mathbb{C}$$
+
+En general:
+
+$$e^{z_1} = e^{z_2} \iff z_1 - z_2 = 2k\pi i, \quad k \in \mathbb{Z}$$
+
+## Ley de los Exponentes
+
+Para cualesquiera $z_1, z_2 \in \mathbb{C}$:
+
+$$e^{z_1 + z_2} = e^{z_1} e^{z_2}$$
+
+$$\frac{e^{z_1}}{e^{z_2}} = e^{z_1 - z_2}$$
+
+---
+
+## Cuestionario
+
+<QuizMultipleChoice 
+  question="¿Cuál es el período fundamental de la función exponencial compleja e^z?"
+  options={[
+    "2πi",
+    "2π",
+    "πi",
+    "e^(2π)"
+  ]}
+  correctIndex={0}
+  explanation="e^(z + 2πi) = e^z · e^(2πi) = e^z · 1 = e^z. El período fundamental es 2πi."
+/>

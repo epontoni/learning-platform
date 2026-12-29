@@ -1,0 +1,35 @@
+# Cauchy-Riemann en Coordenadas Polares
+
+Cuando una función compleja se expresa en términos de coordenadas polares $z = r e^{i\theta}$, es conveniente adaptar las ecuaciones diferenciales al sistema polar.
+
+## Descomposición Polar
+
+$$f(z) = u(r, \theta) + i v(r, \theta)$$
+
+## Ecuaciones de Cauchy-Riemann en Forma Polar
+
+$$\frac{\partial u}{\partial r} = \frac{1}{r} \frac{\partial v}{\partial \theta}$$
+
+$$\frac{\partial v}{\partial r} = -\frac{1}{r} \frac{\partial u}{\partial \theta}$$
+
+## Expresión de la Derivada
+
+La derivada compleja en términos de las derivadas polares viene dada por:
+
+$$f'(z) = e^{-i\theta} \left( \frac{\partial u}{\partial r} + i \frac{\partial v}{\partial r} \right)$$
+
+---
+
+## Cuestionario
+
+<QuizMultipleChoice 
+  question="¿Cuál es la forma polar de la primera ecuación de Cauchy-Riemann para ∂u/∂r?"
+  options={[
+    "∂u/∂r = (1/r) ∂v/∂θ",
+    "∂u/∂r = r ∂v/∂θ",
+    "∂u/∂r = -∂v/∂θ",
+    "∂u/∂r = -(1/r) ∂v/∂θ"
+  ]}
+  correctIndex={0}
+  explanation="En coordenadas polares, la relación correspondiente a ux = vy es ur = (1/r) vθ."
+/>

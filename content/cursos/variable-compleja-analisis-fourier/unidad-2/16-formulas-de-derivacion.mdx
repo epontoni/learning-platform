@@ -1,0 +1,34 @@
+# Reglas y Fórmulas de Derivación
+
+Las reglas operacionales del cálculo diferencial se trasladan directamente a las funciones diferenciables de variable compleja.
+
+## Reglas Básicas
+
+Sean $f$ y $g$ funciones derivables en $z$, y $c \in \mathbb{C}$ una constante:
+
+1. **Constante**: $\frac{d}{dz}[c] = 0$
+2. **Potencia**: $\frac{d}{dz}[z^n] = n z^{n-1}, \quad (n \in \mathbb{Z})$
+3. **Múltiplo escalar**: $\frac{d}{dz}[c f(z)] = c f'(z)$
+4. **Suma y Diferencia**: $\frac{d}{dz}[f(z) \pm g(z)] = f'(z) \pm g'(z)$
+5. **Regla del Producto**:
+   $$\frac{d}{dz}[f(z)g(z)] = f'(z)g(z) + f(z)g'(z)$$
+6. **Regla del Cociente**:
+   $$\frac{d}{dz}\left[\frac{f(z)}{g(z)}\right] = \frac{f'(z)g(z) - f(z)g'(z)}{[g(z)]^2}, \quad g(z) \neq 0$$
+7. **Regla de la Cadena**:
+   $$\frac{d}{dz}[f(g(z))] = f'(g(z)) g'(z)$$
+
+---
+
+## Cuestionario
+
+<QuizMultipleChoice 
+  question="¿Cuál es la derivada de f(z) = (3z² - 2i)³?"
+  options={[
+    "18z(3z² - 2i)²",
+    "6z(3z² - 2i)²",
+    "3(3z² - 2i)²",
+    "9z²(3z² - 2i)²"
+  ]}
+  correctIndex={0}
+  explanation="Aplicando la regla de la cadena: d/dz = 3(3z² - 2i)² · d/dz(3z² - 2i) = 3(3z² - 2i)² · (6z) = 18z(3z² - 2i)²."
+/>

@@ -1,0 +1,31 @@
+# La Fórmula Integral de Cauchy
+
+La **Fórmula Integral de Cauchy** es uno de los resultados más asombrosos del análisis complejo: los valores de una función analítica en el interior de un dominio están completamente determinados por sus valores en la frontera.
+
+## Teorema
+
+Sea $f$ analítica en un dominio que contiene a un contorno cerrado simple $C$ orientado positivamente y a su interior. Para cualquier punto $z_0$ interior a $C$:
+
+$$f(z_0) = \frac{1}{2\pi i} \oint_C \frac{f(z)}{z - z_0} \, dz$$
+
+## Trascendencia
+
+Esta fórmula es una herramienta computacional de primer orden para calcular integrales de contorno:
+
+$$\oint_C \frac{f(z)}{z - z_0} \, dz = 2\pi i \, f(z_0)$$
+
+---
+
+## Cuestionario
+
+<QuizMultipleChoice 
+  question="Calcular ∮_C (e^z / (z - 2)) dz donde C es la circunferencia |z| = 3 recorrida en sentido antihorario."
+  options={[
+    "2πi e²",
+    "e²",
+    "0",
+    "2π e²"
+  ]}
+  correctIndex={0}
+  explanation="El punto z₀ = 2 está dentro de |z| = 3. Por la fórmula integral de Cauchy, la integral vale 2πi · f(2) = 2πi e²."
+/>

@@ -2,118 +2,175 @@
 
 import * as React from 'react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
-import { Menu, X, Home, BookOpen, Compass, Users } from 'lucide-react';
+import { usePathname, useRouter } from 'next/navigation';
+import {
+  Menu,
+  X,
+  Home,
+  BookOpen,
+  Compass,
+  Users,
+  FlaskConical,
+  CreditCard,
+  ShieldCheck,
+  LogOut,
+  User as UserIcon,
+} from 'lucide-react';
 
-export function HeaderNav() {
+interface NavUser {
+  firstName: string;
+  email: string;
+  role: 'ADMIN' | 'TEACHER' | 'STUDENT';
+}
+
+export function HeaderNav({ user }: { user?: NavUser | null }) {
   const pathname = usePathname();
+  const router = useRouter();
   const [isOpen, setIsOpen] = React.useState(false);
 
-  // Close menu when route changes
-  React.useEffect(() => {
+  const links = [
+    { href: '/', label: 'Inicio', icon: Home, match: pathname === '/' },
+    {
+      href: user ? '/dashboard' : '/mis-cursos',
+      label: user ? 'Mi Panel' : 'Mis cursos',
+      icon: BookOpen,
+      match:
+        pathname === '/dashboard' ||
+        pathname === '/mis-cursos' ||
+        pathname.startsWith('/cursos/'),
+    },
+    { href: '/explorar', label: 'Explorar', icon: Compass, match: pathname === '/explorar' },
+    {
+      href: '/laboratorios',
+      label: 'Laboratorios',
+      icon: FlaskConical,
+      match: pathname === '/laboratorios',
+    },
+    { href: '/planes', label: 'Planes', icon: CreditCard, match: pathname === '/planes' },
+    { href: '/comunidad', label: 'Comunidad', icon: Users, match: pathname === '/comunidad' },
+  ];
+
+  const isStaff = user && (user.role === 'ADMIN' || user.role === 'TEACHER');
+
+  const handleLogout = async () => {
+    await fetch('/api/auth/logout', { method: 'POST' });
     setIsOpen(false);
-  }, [pathname]);
-
-  // Check if a path is active
-  const isMisCursosActive = pathname === '/mis-cursos' || pathname.startsWith('/cursos/');
-  const isExplorarActive = pathname === '/explorar';
-  const isComunidadActive = pathname === '/comunidad';
-  const isInicioActive = pathname === '/';
-
-  const baseClass = "pb-5 pt-5 transition-colors font-semibold text-sm";
-  const activeClass = "text-[var(--accent)] border-b-2 border-[var(--accent)]";
-  const inactiveClass = "text-[var(--text-secondary)] hover:text-[var(--text-primary)]";
+    router.push('/');
+    router.refresh();
+  };
 
   return (
     <>
       {/* Desktop Navigation */}
-      <nav className="hidden md:flex items-center space-x-8">
-        <Link
-          href="/"
-          className={`${baseClass} ${isInicioActive ? activeClass : inactiveClass}`}
-        >
-          Inicio
-        </Link>
-        <Link
-          href="/mis-cursos"
-          className={`${baseClass} ${isMisCursosActive ? activeClass : inactiveClass}`}
-        >
-          Mis cursos
-        </Link>
-        <Link
-          href="/explorar"
-          className={`${baseClass} ${isExplorarActive ? activeClass : inactiveClass}`}
-        >
-          Explorar
-        </Link>
-        <Link
-          href="/comunidad"
-          className={`${baseClass} ${isComunidadActive ? activeClass : inactiveClass}`}
-        >
-          Comunidad
-        </Link>
+      <nav className="hidden lg:flex items-center space-x-6">
+        {links.map((item) => (
+          <Link
+            key={item.href}
+            href={item.href}
+            className={`pb-5 pt-5 transition-colors font-semibold text-sm whitespace-nowrap ${
+              item.match
+                ? 'text-[var(--accent)] border-b-2 border-[var(--accent)]'
+                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+            }`}
+          >
+            {item.label}
+          </Link>
+        ))}
+        {isStaff && (
+          <Link
+            href="/admin"
+            className={`pb-5 pt-5 transition-colors font-bold text-sm whitespace-nowrap flex items-center gap-1 ${
+              pathname.startsWith('/admin')
+                ? 'text-[var(--accent)] border-b-2 border-[var(--accent)]'
+                : 'text-[var(--accent)]/80 hover:text-[var(--accent)]'
+            }`}
+          >
+            <ShieldCheck className="h-4 w-4" />
+            Admin
+          </Link>
+        )}
       </nav>
 
-      {/* Mobile Navigation Toggle Button */}
+      {/* Mobile Toggle */}
       <button
-        onClick={() => setIsOpen(!isOpen)}
-        className="md:hidden p-2 rounded-xl text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-secondary)]/50 transition-all duration-200 focus:outline-none"
-        aria-label={isOpen ? "Cerrar menú" : "Abrir menú"}
+        type="button"
+        onClick={() => setIsOpen((v) => !v)}
+        className="lg:hidden p-2 rounded-xl text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-secondary)]/50 transition-all"
+        aria-label={isOpen ? 'Cerrar menú' : 'Abrir menú'}
       >
         {isOpen ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
       </button>
 
-      {/* Mobile Navigation Panel */}
+      {/* Mobile Drawer */}
       {isOpen && (
-        <div className="absolute top-16 left-0 right-0 w-full bg-[var(--bg-primary)]/95 backdrop-blur-lg border-b border-[var(--glass-border)] py-4 px-6 md:hidden flex flex-col space-y-2 shadow-2xl z-50 transition-all duration-300">
-          <Link
-            href="/"
-            onClick={() => setIsOpen(false)}
-            className={`flex items-center px-4 py-3 rounded-xl font-semibold text-sm transition-all duration-200 ${
-              isInicioActive
-                ? "bg-[var(--accent)]/10 text-[var(--accent)] border-l-4 border-[var(--accent)]"
-                : "text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-secondary)]/50"
-            }`}
-          >
-            <Home className="h-5 w-5 mr-3 shrink-0" />
-            Inicio
-          </Link>
-          <Link
-            href="/mis-cursos"
-            onClick={() => setIsOpen(false)}
-            className={`flex items-center px-4 py-3 rounded-xl font-semibold text-sm transition-all duration-200 ${
-              isMisCursosActive
-                ? "bg-[var(--accent)]/10 text-[var(--accent)] border-l-4 border-[var(--accent)]"
-                : "text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-secondary)]/50"
-            }`}
-          >
-            <BookOpen className="h-5 w-5 mr-3 shrink-0" />
-            Mis cursos
-          </Link>
-          <Link
-            href="/explorar"
-            onClick={() => setIsOpen(false)}
-            className={`flex items-center px-4 py-3 rounded-xl font-semibold text-sm transition-all duration-200 ${
-              isExplorarActive
-                ? "bg-[var(--accent)]/10 text-[var(--accent)] border-l-4 border-[var(--accent)]"
-                : "text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-secondary)]/50"
-            }`}
-          >
-            <Compass className="h-5 w-5 mr-3 shrink-0" />
-            Explorar
-          </Link>
-          <Link
-            href="/comunidad"
-            onClick={() => setIsOpen(false)}
-            className={`flex items-center px-4 py-3 rounded-xl font-semibold text-sm transition-all duration-200 ${
-              isComunidadActive
-                ? "bg-[var(--accent)]/10 text-[var(--accent)] border-l-4 border-[var(--accent)]"
-                : "text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-secondary)]/50"
-            }`}
-          >
-            <Users className="h-5 w-5 mr-3 shrink-0" />
-            Comunidad
-          </Link>
+        <div className="absolute top-16 left-0 right-0 w-full bg-[var(--bg-primary)]/95 backdrop-blur-lg border-b border-[var(--glass-border)] py-4 px-6 lg:hidden flex flex-col space-y-2 shadow-2xl z-50">
+          {links.map((item) => {
+            const Icon = item.icon;
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                onClick={() => setIsOpen(false)}
+                className={`flex items-center px-4 py-3 rounded-xl font-semibold text-sm transition-all ${
+                  item.match
+                    ? 'bg-[var(--accent)]/10 text-[var(--accent)] border-l-4 border-[var(--accent)]'
+                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-secondary)]/50'
+                }`}
+              >
+                <Icon className="h-5 w-5 mr-3 shrink-0" />
+                {item.label}
+              </Link>
+            );
+          })}
+          {isStaff && (
+            <Link
+              href="/admin"
+              onClick={() => setIsOpen(false)}
+              className="flex items-center px-4 py-3 rounded-xl font-bold text-sm text-[var(--accent)] bg-[var(--border)]"
+            >
+              <ShieldCheck className="h-5 w-5 mr-3 shrink-0" />
+              Panel Admin
+            </Link>
+          )}
+          <div className="border-t border-[var(--glass-border)] pt-3 flex flex-col gap-2">
+            {user ? (
+              <>
+                <Link
+                  href="/perfil"
+                  onClick={() => setIsOpen(false)}
+                  className="flex items-center px-4 py-2.5 rounded-xl text-sm font-semibold text-[var(--text-primary)] bg-[var(--bg-secondary)]"
+                >
+                  <UserIcon className="h-4 w-4 mr-2" />
+                  {user.firstName} ({user.email})
+                </Link>
+                <button
+                  type="button"
+                  onClick={handleLogout}
+                  className="flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold text-rose-600 bg-rose-500/10"
+                >
+                  <LogOut className="h-4 w-4" />
+                  Cerrar sesión
+                </button>
+              </>
+            ) : (
+              <div className="grid grid-cols-2 gap-2">
+                <Link
+                  href="/login"
+                  onClick={() => setIsOpen(false)}
+                  className="text-center px-4 py-2.5 rounded-xl border border-[var(--glass-border)] text-sm font-bold"
+                >
+                  Ingresar
+                </Link>
+                <Link
+                  href="/registro"
+                  onClick={() => setIsOpen(false)}
+                  className="text-center px-4 py-2.5 rounded-xl bg-[var(--accent)] text-white text-sm font-bold"
+                >
+                  Crear cuenta
+                </Link>
+              </div>
+            )}
+          </div>
         </div>
       )}
     </>

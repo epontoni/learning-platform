@@ -1,5 +1,14 @@
 [
   {
+    "id": "variable-compleja-analisis-fourier",
+    "title": "Variable compleja y Análisis de Fourier",
+    "description": "Estudio riguroso de la teoría de números complejos, funciones analíticas, integración en el plano complejo, teoremas de Cauchy-Goursat y Liouville, series de Taylor y Laurent.",
+    "category": "Análisis Complejo",
+    "difficulty": "Avanzado",
+    "active": true,
+    "entryPoint": "/cursos/variable-compleja-analisis-fourier/unidad-0/00-introduccion"
+  },
+  {
     "id": "estructuras-algebraicas",
     "title": "Estructuras Algebraicas",
     "description": "Un estudio unificado de los sistemas algebraicos abstractos —como grupos, anillos, campos, reticulados y álgebras de Boole — y su poderoso uso en áreas como la criptografía, la teoría de códigos, el diseño de bases de datos y la teoría de autómatas.",

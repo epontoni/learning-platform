@@ -1,0 +1,33 @@
+# La Función Exponencial Compleja
+
+La función exponencial real se extiende al plano complejo preservando sus propiedades algebraicas fundamentales.
+
+## Definición
+
+Para cualquier $z = x + iy \in \mathbb{C}$, la función $\exp(z) = e^z$ se define como:
+
+$$e^z = e^{x + iy} = e^x(\cos y + i\sin y)$$
+
+## Propiedades Fundamentales
+
+- **Módulo y Argumento**:
+  $$|e^z| = e^x, \quad \arg(e^z) = y + 2k\pi \quad (k \in \mathbb{Z})$$
+- **Analiticidad**: $e^z$ es una función entera (analítica en todo $\mathbb{C}$) y su derivada es idéntica a sí misma:
+  $$\frac{d}{dz} e^z = e^z$$
+- **No anulación**: $e^z \neq 0$ para todo $z \in \mathbb{C}$.
+
+---
+
+## Cuestionario
+
+<QuizMultipleChoice 
+  question="¿Cuál es el módulo del número complejo e^(3 + 4i)?"
+  options={[
+    "e³",
+    "e⁴",
+    "5",
+    "e⁵"
+  ]}
+  correctIndex={0}
+  explanation="|e^(x + iy)| = e^x. Por lo tanto, |e^(3 + 4i)| = e³."
+/>

@@ -39,7 +39,7 @@ export async function readContentFile(relativePath: string): Promise<string> {
       }
 
       return await res.text();
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error(`Error loading remote content file from ${url}:`, err);
       throw err;
     }

@@ -1,0 +1,52 @@
+{
+  "id": "unidad-5",
+  "title": "Unidad 5: Series",
+  "description": "Convergencia de sucesiones y series, series de Taylor, series de Laurent, convergencia uniforme, integración y derivación de series de potencias y operaciones algebraicas.",
+  "topics": [
+    {
+      "id": "44-convergencia-de-sucesiones-y-series",
+      "title": "44. Convergencia de sucesiones y series",
+      "duration": "18 min"
+    },
+    {
+      "id": "45-series-de-taylor",
+      "title": "45. Series de Taylor",
+      "duration": "22 min"
+    },
+    {
+      "id": "46-ejemplos-series-taylor",
+      "title": "46. Ejemplos de series de Taylor",
+      "duration": "22 min"
+    },
+    {
+      "id": "47-series-de-laurent",
+      "title": "47. Series de Laurent",
+      "duration": "25 min"
+    },
+    {
+      "id": "48-ejemplos-series-laurent",
+      "title": "48. Ejemplos de series de Laurent",
+      "duration": "22 min"
+    },
+    {
+      "id": "49-convergencia-absoluta-y-uniforme-de-series-de-potencias",
+      "title": "49. Convergencia absoluta y uniforme de las series de potencias",
+      "duration": "22 min"
+    },
+    {
+      "id": "50-integracion-y-derivacion-de-series-de-potencias",
+      "title": "50. Integración y derivación de series de potencias",
+      "duration": "22 min"
+    },
+    {
+      "id": "51-unicidad-de-las-representaciones-por-series",
+      "title": "51. Unicidad de las representaciones por series",
+      "duration": "20 min"
+    },
+    {
+      "id": "52-multiplicacion-y-division-de-series-de-potencias",
+      "title": "52. Multiplicación y división de series de potencias",
+      "duration": "22 min"
+    }
+  ]
+}

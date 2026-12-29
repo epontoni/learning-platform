@@ -1,0 +1,41 @@
+# Desigualdad Triangular
+
+La **desigualdad triangular** es una de las herramientas analíticas más importantes en variable compleja, utilizada frecuentemente para acotar sumas y módulos de integrales.
+
+## Enunciado Principal
+
+Para cualquier par de números complejos $z_1, z_2 \in \mathbb{C}$:
+
+$$|z_1 + z_2| \leq |z_1| + |z_2|$$
+
+La igualdad se cumple si y solo si uno de los números es un múltiplo real no negativo del otro.
+
+## Desigualdad Triangular Inversa
+
+Como consecuencia directa, se obtienen las cotas inferiores:
+
+$$|z_1 + z_2| \geq \big| |z_1| - |z_2| \big|$$
+
+$$|z_1 - z_2| \geq \big| |z_1| - |z_2| \big|$$
+
+## Generalización para $n$ términos
+
+Por inducción matemática:
+
+$$\left| \sum_{k=1}^n z_k \right| \leq \sum_{k=1}^n |z_k|$$
+
+---
+
+## Cuestionario
+
+<QuizMultipleChoice 
+  question="Si |z| = 3, ¿cuál es la cota superior del módulo |z + 4| según la desigualdad triangular?"
+  options={[
+    "7",
+    "1",
+    "12",
+    "5"
+  ]}
+  correctIndex={0}
+  explanation="Por la desigualdad triangular: |z + 4| ≤ |z| + |4| = 3 + 4 = 7."
+/>

@@ -1,0 +1,40 @@
+# Propiedades Algebraicas de los Números Complejos
+
+Las operaciones de adición y multiplicación en $\mathbb{C}$ extienden las propiedades del cuerpo de los números reales $\mathbb{R}$.
+
+## Adición y Multiplicación
+
+Dados dos números complejos $z_1 = x_1 + iy_1$ y $z_2 = x_2 + iy_2$:
+
+1. **Suma**:
+   $$z_1 + z_2 = (x_1 + x_2) + i(y_1 + y_2)$$
+
+2. **Producto**:
+   $$z_1 z_2 = (x_1 x_2 - y_1 y_2) + i(x_1 y_2 + x_2 y_1)$$
+
+## Estructura de Cuerpo (Field)
+
+El sistema $(\mathbb{C}, +, \cdot)$ satisface todos los axiomas de cuerpo:
+- **Conmutatividad**: $z_1 + z_2 = z_2 + z_1$ y $z_1 z_2 = z_2 z_1$.
+- **Asociatividad**: $(z_1 + z_2) + z_3 = z_1 + (z_2 + z_3)$ y $(z_1 z_2)z_3 = z_1(z_2 z_3)$.
+- **Distributividad**: $z_1(z_2 + z_3) = z_1 z_2 + z_1 z_3$.
+- **Elemento neutro**: $0 = 0 + 0i$ para la suma y $1 = 1 + 0i$ para el producto.
+- **Inverso aditivo**: $-z = -x - iy$.
+- **Inverso multiplicativo**: Para $z \neq 0$,
+  $$z^{-1} = \frac{x}{x^2 + y^2} - i\frac{y}{x^2 + y^2}$$
+
+---
+
+## Cuestionario
+
+<QuizMultipleChoice 
+  question="Si z = x + iy ≠ 0, ¿cuál es la expresión correcta para su inverso multiplicativo z⁻¹?"
+  options={[
+    "z⁻¹ = x / (x² + y²) - i y / (x² + y²)",
+    "z⁻¹ = 1/x + i (1/y)",
+    "z⁻¹ = -x + i y",
+    "z⁻¹ = x / (x + y) - i y / (x + y)"
+  ]}
+  correctIndex={0}
+  explanation="Al multiplicar y dividir por el conjugado z̄ = x - iy, obtenemos 1/z = (x - iy)/(x² + y²)."
+/>

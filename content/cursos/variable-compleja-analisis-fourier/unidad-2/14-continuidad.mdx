@@ -1,0 +1,34 @@
+# Continuidad de Funciones Complejas
+
+La definición de continuidad para funciones complejas es análoga a la del cálculo ordinario, sustentada en la existencia y concordancia del límite con el valor de la función.
+
+## Definición Formal
+
+Una función $f(z)$ es **continua en un punto $z_0$** si se satisfacen tres condiciones:
+1. $f(z_0)$ está definida.
+2. $\lim_{z \to z_0} f(z)$ existe.
+3. $\lim_{z \to z_0} f(z) = f(z_0)$.
+
+## Continuidad en Términos de Componentes Reales
+
+Una función $f(z) = u(x, y) + i v(x, y)$ es continua en $z_0 = (x_0, y_0)$ si y solo si sus funciones componentes $u(x, y)$ y $v(x, y)$ son continuas en $(x_0, y_0)$ como funciones de dos variables reales.
+
+## Propiedades
+
+La suma, resta, producto y composición de funciones continuas es continua. El cociente $f/g$ es continuo siempre que el denominador no se anule.
+
+---
+
+## Cuestionario
+
+<QuizMultipleChoice 
+  question="¿Cuál de las siguientes afirmaciones sobre la continuidad de f(z) = u(x,y) + i v(x,y) es correcta?"
+  options={[
+    "f(z) es continua en z₀ si y solo si u y v son continuas en (x₀, y₀).",
+    "f(z) puede ser continua aunque u(x, y) sea discontinua.",
+    "Toda función continua en C debe ser constante.",
+    "La continuidad en C no requiere que el límite exista en todas las direcciones."
+  ]}
+  correctIndex={0}
+  explanation="La continuidad en C equivale a la continuidad simultánea de las funciones componentes reales u y v en R²."
+/>

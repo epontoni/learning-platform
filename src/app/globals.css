@@ -1,8 +1,7 @@
 @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap');
+@import "katex/dist/katex.min.css";
 @import "tailwindcss";
 @custom-variant dark (&:where(.dark, .dark *));
-@import "katex/dist/katex.min.css";
-
 
 @theme {
   --color-primary-50: #f5f3ff;
@@ -18,45 +17,43 @@
 }
 
 :root {
-  /* Light Mode Overrides (Matching Emanuel's portfolio + DigitalHouse) */
   --bg-primary: #f4f6f8;
   --bg-secondary: #ffffff;
   --bg-tertiary: #ebedf2;
-  
+
   --text-primary: #121a17;
   --text-secondary: #4a5c54;
   --text-muted: #798e85;
-  
-  --accent: #5b4bff; /* DigitalHouse brand purple/indigo */
+
+  --accent: #5b4bff;
   --accent-rgb: 91, 75, 255;
   --accent-hover: #4535e0;
-  
+
   --border: rgba(91, 75, 255, 0.08);
-  --glass-bg: rgba(255, 255, 255, 0.75);
+  --glass-bg: rgba(255, 255, 255, 0.78);
   --glass-border: rgba(0, 0, 0, 0.06);
   --shadow: rgba(0, 0, 0, 0.04);
   --glow: rgba(91, 75, 255, 0.15);
-  
+
   --font-main: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   --border-radius: 16px;
 }
 
 .dark {
-  /* Dark Mode (Matching Emanuel's portfolio theme-sunset style) */
   --bg-primary: #0a0f0d;
   --bg-secondary: #111a16;
   --bg-tertiary: #192720;
-  
+
   --text-primary: #f2f7f5;
   --text-secondary: #b2c5bd;
   --text-muted: #6f857b;
-  
+
   --accent: #8b5cf6;
   --accent-rgb: 139, 92, 246;
   --accent-hover: #7c3aed;
-  
+
   --border: rgba(139, 92, 246, 0.15);
-  --glass-bg: rgba(17, 26, 22, 0.65);
+  --glass-bg: rgba(17, 26, 22, 0.68);
   --glass-border: rgba(255, 255, 255, 0.05);
   --shadow: rgba(0, 0, 0, 0.4);
   --glow: rgba(139, 92, 246, 0.25);
@@ -67,7 +64,7 @@ body {
   background-color: var(--bg-primary);
   color: var(--text-primary);
   line-height: 1.6;
-  transition: background-color 0.4s ease, color 0.4s ease;
+  transition: background-color 0.3s ease, color 0.3s ease;
 }
 
 /* Custom Scrollbar */
@@ -86,18 +83,47 @@ body {
   background: var(--accent);
 }
 
-/* LaTeX math container adjustments */
+/* Strictly hide KaTeX MathML accessibility layer visually so formulas never duplicate */
+.katex .katex-mathml {
+  position: absolute !important;
+  clip: rect(1px, 1px, 1px, 1px) !important;
+  clip-path: inset(50%) !important;
+  padding: 0 !important;
+  border: 0 !important;
+  height: 1px !important;
+  width: 1px !important;
+  overflow: hidden !important;
+  white-space: nowrap !important;
+}
+
+/* LaTeX display equations styling & mobile overflow safety */
+.katex-display {
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 0.75rem 0.5rem;
+  margin: 1.25rem 0;
+  -webkit-overflow-scrolling: touch;
+}
+
 .math-display {
   overflow-x: auto;
   padding: 1.25rem;
   background: rgba(91, 75, 255, 0.03);
   border-radius: 12px;
   border: 1px solid var(--border);
-  margin: 1.75rem 0;
+  margin: 1.5rem 0;
 }
 
 .dark .math-display {
   background: rgba(139, 92, 246, 0.06);
+}
+
+.equation-numbered {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  overflow-x: auto;
 }
 
 .text-gradient {

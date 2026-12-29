@@ -1,0 +1,37 @@
+# Forma Polar de los Números Complejos
+
+Haciendo uso de coordenadas polares $(r, \theta)$ en el plano cartesiano, donde $x = r\cos\theta$ y $y = r\sin\theta$, cualquier número complejo no nulo $z = x + iy$ puede escribirse en **forma polar**.
+
+## Representación Polar
+
+$$z = r(\cos\theta + i\sin\theta)$$
+
+Donde:
+- $r = |z| = \sqrt{x^2 + y^2} > 0$ es el **módulo**.
+- $\theta$ es el **argumento** de $z$, denotado por $\arg(z)$.
+
+## Argumento Principal
+
+El argumento tiene infinitos valores posibles, que difieren en múltiplos enteros de $2\pi$:
+
+$$\arg(z) = \text{Arg}(z) + 2k\pi, \quad k \in \mathbb{Z}$$
+
+El valor en el intervalo semiabierto $(-\pi, \pi]$ se denomina **argumento principal**:
+
+$$-\pi < \text{Arg}(z) \leq \pi$$
+
+---
+
+## Cuestionario
+
+<QuizMultipleChoice 
+  question="¿Cuál es el argumento principal Arg(z) del número complejo z = -1 + i?"
+  options={[
+    "3π/4",
+    "-π/4",
+    "π/4",
+    "5π/4"
+  ]}
+  correctIndex={0}
+  explanation="El número z = -1 + i se ubica en el segundo cuadrante (x = -1 < 0, y = 1 > 0). Por lo tanto, Arg(z) = π - arctan(1) = 3π/4, perteneciente al intervalo (-π, π]."
+/>

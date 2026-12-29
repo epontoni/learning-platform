@@ -1,0 +1,30 @@
+# Principio del Módulo Máximo
+
+El **Principio del Módulo Máximo** describe la localización de los valores extremos del módulo de una función analítica.
+
+## Teorema del Módulo Máximo
+
+Sea $f$ analítica y no constante en un dominio acotado $D$, y continua en su clausura $\overline{D}$. Entonces:
+1. El módulo $|f(z)|$ **no puede alcanzar un máximo relativo** en ningún punto interior de $D$.
+2. El valor máximo absoluto de $|f(z)|$ sobre $\overline{D}$ ocurre **exclusivamente en la frontera** de $D$:
+   $$\max_{z \in \overline{D}} |f(z)| = \max_{z \in \partial D} |f(z)|$$
+
+## Principio del Módulo Mínimo
+
+Si además $f(z) \neq 0$ para todo $z \in D$, el módulo $|f(z)|$ tampoco puede alcanzar su mínimo en el interior y debe situarse en la frontera.
+
+---
+
+## Cuestionario
+
+<QuizMultipleChoice 
+  question="Si f(z) es analítica no constante en un disco cerrado |z| ≤ 1, ¿dónde se alcanza el valor máximo de |f(z)|?"
+  options={[
+    "En la frontera del disco (|z| = 1).",
+    "En el origen z = 0.",
+    "En algún punto estrictamente interior |z| < 1.",
+    "En el punto del infinito."
+  ]}
+  correctIndex={0}
+  explanation="Por el principio del módulo máximo, una función analítica no constante en un dominio acotado alcanza siempre su valor máximo sobre la frontera."
+/>

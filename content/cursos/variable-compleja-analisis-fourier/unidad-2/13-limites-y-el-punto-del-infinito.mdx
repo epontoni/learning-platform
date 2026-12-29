@@ -1,0 +1,34 @@
+# Límites y el Punto del Infinito
+
+En el análisis complejo, el plano complejo extendido $\mathbb{C} \cup \{\infty\}$ se modela geométricamente mediante la **esfera de Riemann** a través de la proyección estereográfica.
+
+## El Punto del Infinito
+
+A diferencia de la recta real $\mathbb{R}$, donde existen dos infinitos ($+\infty$ y $-\infty$), en la esfera de Riemann existe un único **punto del infinito** $\infty$.
+
+## Teoremas de Evaluación
+
+1. **Límite infinito en punto finito**:
+   $$\lim_{z \to z_0} f(z) = \infty \iff \lim_{z \to z_0} \frac{1}{f(z)} = 0$$
+
+2. **Límite finito en el infinito**:
+   $$\lim_{z \to \infty} f(z) = w_0 \iff \lim_{z \to 0} f\left(\frac{1}{z}\right) = w_0$$
+
+3. **Límite infinito en el infinito**:
+   $$\lim_{z \to \infty} f(z) = \infty \iff \lim_{z \to 0} \frac{1}{f(1/z)} = 0$$
+
+---
+
+## Cuestionario
+
+<QuizMultipleChoice 
+  question="¿A qué valor converge lim_{z → ∞} (2z + 1) / (z - 3)?"
+  options={[
+    "2",
+    "∞",
+    "0",
+    "No existe"
+  ]}
+  correctIndex={0}
+  explanation="Calculando lim_{z → 0} (2(1/z) + 1)/(1/z - 3) = lim_{z → 0} (2 + z)/(1 - 3z) = 2/1 = 2."
+/>

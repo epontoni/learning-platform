@@ -1,0 +1,31 @@
+# Desarrollos Clásicos en Serie de Taylor
+
+Los desarrollos de Maclaurin de las funciones elementales en $\mathbb{C}$ son idénticos a los del cálculo real, con radios de convergencia determinados por la distancia a las singularidades más cercanas.
+
+## Desarrollos Fundamentales
+
+1. **Serie geométrica** ($|z| < 1$):
+   $$\frac{1}{1 - z} = \sum_{n=0}^\infty z^n = 1 + z + z^2 + z^3 + \dots$$
+
+2. **Exponencial** ($|z| < \infty$):
+   $$e^z = \sum_{n=0}^\infty \frac{z^n}{n!} = 1 + z + \frac{z^2}{2!} + \frac{z^3}{3!} + \dots$$
+
+3. **Seno y Coseno** ($|z| < \infty$):
+   $$\sin z = \sum_{n=0}^\infty (-1)^n \frac{z^{2n+1}}{(2n+1)!} = z - \frac{z^3}{3!} + \frac{z^5}{5!} - \dots$$
+   $$\cos z = \sum_{n=0}^\infty (-1)^n \frac{z^{2n}}{(2n)!} = 1 - \frac{z^2}{2!} + \frac{z^4}{4!} - \dots$$
+
+---
+
+## Cuestionario
+
+<QuizMultipleChoice 
+  question="¿Cuál es el radio de convergencia de la serie de Maclaurin de f(z) = 1 / (1 + z²)?"
+  options={[
+    "1",
+    "2",
+    "∞",
+    "0"
+  ]}
+  correctIndex={0}
+  explanation="Las singularidades de f(z) están en z = ±i. La distancia desde el centro z₀ = 0 a la singularidad más próxima es |±i - 0| = 1, por lo que R = 1."
+/>

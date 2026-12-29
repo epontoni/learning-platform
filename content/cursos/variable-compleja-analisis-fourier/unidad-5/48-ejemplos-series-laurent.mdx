@@ -1,0 +1,35 @@
+# Ejemplos de Series de Laurent
+
+El desarrollo de Laurent de una función depende críticamente del anillo de convergencia seleccionado.
+
+## Ejemplo: $f(z) = \frac{1}{z(z - 1)}$
+
+Esta función tiene singularidades en $z = 0$ y $z = 1$.
+
+### Anillo 1: $0 < |z| < 1$
+Desarrollamos usando la serie geométrica:
+
+$$f(z) = -\frac{1}{z} \frac{1}{1 - z} = -\frac{1}{z} \sum_{n=0}^\infty z^n = -\frac{1}{z} - 1 - z - z^2 - \dots$$
+La parte principal tiene un solo término: $-\frac{1}{z}$.
+
+### Anillo 2: $|z| > 1$
+Factorizamos $z$:
+
+$$f(z) = \frac{1}{z^2} \frac{1}{1 - 1/z} = \frac{1}{z^2} \sum_{n=0}^\infty \frac{1}{z^n} = \frac{1}{z^2} + \frac{1}{z^3} + \frac{1}{z^4} + \dots$$
+En este dominio exterior, la serie solo contiene potencias negativas.
+
+---
+
+## Cuestionario
+
+<QuizMultipleChoice 
+  question="Para f(z) = e^(1/z) centrada en z₀ = 0, ¿cuál es su desarrollo de Laurent en el plano perforado 0 < |z| < ∞?"
+  options={[
+    "1 + 1/z + 1/(2! z²) + 1/(3! z³) + ...",
+    "1 + z + z²/2! + z³/3! + ...",
+    "1 - 1/z + 1/z² - ...",
+    "1/z"
+  ]}
+  correctIndex={0}
+  explanation="Sustituyendo w = 1/z en la serie e^w = 1 + w + w²/2! + ..., obtenemos 1 + 1/z + 1/(2! z²) + ..., que tiene infinitos términos en su parte principal."
+/>

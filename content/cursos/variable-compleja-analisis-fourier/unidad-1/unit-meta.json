@@ -1,0 +1,47 @@
+{
+  "id": "unidad-1",
+  "title": "Unidad 1: Números complejos",
+  "description": "Definición, propiedades algebraicas, geometría del plano complejo, desigualdades, forma polar y exponencial, potencias, raíces y topología básica del plano complejo.",
+  "topics": [
+    {
+      "id": "01-definicion",
+      "title": "1. Definición",
+      "duration": "15 min"
+    },
+    {
+      "id": "02-propiedades-algebraicas",
+      "title": "2. Propiedades algebraicas",
+      "duration": "20 min"
+    },
+    {
+      "id": "03-interpretacion-geometrica",
+      "title": "3. Interpretación geométrica",
+      "duration": "15 min"
+    },
+    {
+      "id": "04-desigualdad-triangular",
+      "title": "4. Desigualdad triangular",
+      "duration": "18 min"
+    },
+    {
+      "id": "05-forma-polar",
+      "title": "5. Forma polar",
+      "duration": "20 min"
+    },
+    {
+      "id": "06-forma-exponencial",
+      "title": "6. Forma exponencial",
+      "duration": "20 min"
+    },
+    {
+      "id": "07-potencias-y-raices",
+      "title": "7. Potencias y raíces",
+      "duration": "25 min"
+    },
+    {
+      "id": "08-regiones-en-el-plano-complejo",
+      "title": "8. Regiones en el plano complejo",
+      "duration": "22 min"
+    }
+  ]
+}

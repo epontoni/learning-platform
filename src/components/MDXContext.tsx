@@ -43,3 +43,7 @@ export function useMDXContext() {
   }
   return context;
 }
+
+export function useOptionalMDXContext() {
+  return React.useContext(MDXContext);
+}

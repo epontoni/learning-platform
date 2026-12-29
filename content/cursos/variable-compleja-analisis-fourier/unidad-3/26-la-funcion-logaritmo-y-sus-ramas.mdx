@@ -1,0 +1,33 @@
+# La Función Logaritmo Complejo y sus Ramas
+
+El logaritmo complejo es la inversa de la función exponencial: $w = \log z \iff e^w = z$.
+
+## Carácter Multivaluado
+
+Dado que $e^w$ es periódica con período $2\pi i$, el logaritmo de un número complejo no nulo $z = r e^{i\theta}$ posee **infinitos valores**:
+
+$$\log z = \ln|z| + i\arg(z) = \ln r + i(\Theta + 2k\pi), \quad k \in \mathbb{Z}$$
+
+donde $\Theta = \text{Arg}(z) \in (-\pi, \pi]$.
+
+## Valor Principal y Ramas
+
+- **Valor Principal**: Se denota con mayúscula:
+  $$\text{Log}(z) = \ln|z| + i\text{Arg}(z), \quad -\pi < \text{Arg}(z) \leq \pi$$
+- **Corte de ramificación**: Para que $\log z$ sea continua y analítica en un dominio, se debe excluir una semirrecta del plano (habitualmente el semieje real negativo $(-\infty, 0]$), denominada *corte de ramificación*.
+
+---
+
+## Cuestionario
+
+<QuizMultipleChoice 
+  question="¿Cuál es el valor principal Log(i)?"
+  options={[
+    "i π/2",
+    "π/2",
+    "-i π/2",
+    "ln(1)"
+  ]}
+  correctIndex={0}
+  explanation="|i| = 1 y Arg(i) = π/2. Así, Log(i) = ln(1) + i(π/2) = 0 + i(π/2) = i π/2."
+/>

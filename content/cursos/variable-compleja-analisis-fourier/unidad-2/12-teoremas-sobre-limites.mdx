@@ -1,0 +1,36 @@
+# Teoremas sobre Límites
+
+El cálculo de límites complejos puede reducirse al cálculo de límites de sus funciones componentes reales.
+
+## Teorema de Reducción a Partes Reales
+
+Sea $f(z) = u(x, y) + i v(x, y)$, $z_0 = x_0 + i y_0$ y $w_0 = u_0 + i v_0$. Entonces:
+
+$$\lim_{z \to z_0} f(z) = w_0$$
+
+si y solo si:
+
+$$\lim_{(x, y) \to (x_0, y_0)} u(x, y) = u_0 \quad \text{y} \quad \lim_{(x, y) \to (x_0, y_0)} v(x, y) = v_0$$
+
+## Álgebra de Límites
+
+Si $\lim_{z \to z_0} f(z) = F$ y $\lim_{z \to z_0} g(z) = G$, entonces:
+1. $\lim_{z \to z_0} [f(z) \pm g(z)] = F \pm G$
+2. $\lim_{z \to z_0} [f(z) g(z)] = F \cdot G$
+3. $\lim_{z \to z_0} \frac{f(z)}{g(z)} = \frac{F}{G}$ siempre que $G \neq 0$.
+
+---
+
+## Cuestionario
+
+<QuizMultipleChoice 
+  question="¿Cuál es la condición necesaria y suficiente para que exista lim_{z → z₀} f(z) en términos de u(x, y) y v(x, y)?"
+  options={[
+    "Que existan y converjan por separado los límites de dos variables reales lim u(x, y) y lim v(x, y).",
+    "Que u(x, y) sea igual a v(x, y) en z₀.",
+    "Que tanto u como v sean constantes en un entorno de z₀.",
+    "Que el módulo de f(z) tienda a cero."
+  ]}
+  correctIndex={0}
+  explanation="La convergencia en el plano complejo C es equivalente a la convergencia simultánea e independiente de sus componentes cartesianas u y v en R²."
+/>

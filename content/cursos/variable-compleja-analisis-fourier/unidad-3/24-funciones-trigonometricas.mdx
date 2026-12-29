@@ -1,0 +1,33 @@
+# Funciones Trigonométricas Complejas
+
+Mediante la fórmula de Euler, las funciones seno y coseno se definen para todo $z \in \mathbb{C}$ en términos de la exponencial compleja.
+
+## Definiciones de Euler
+
+$$\sin z = \frac{e^{iz} - e^{-iz}}{2i}$$
+
+$$\cos z = \frac{e^{iz} + e^{-iz}}{2}$$
+
+## Propiedades
+
+1. **Analiticidad**: $\sin z$ y $\cos z$ son funciones enteras:
+   $$\frac{d}{dz} \sin z = \cos z, \quad \frac{d}{dz} \cos z = -\sin z$$
+2. **Identidad fundamental**:
+   $$\sin^2 z + \cos^2 z = 1$$
+3. **Pérdida de acotamiento**: En la variable real, $|\sin x| \leq 1$ y $|\cos x| \leq 1$. En $\mathbb{C}$, tanto $\sin z$ como $\cos z$ **no están acotadas** (pueden alcanzar módulos arbitrariamente grandes conforme $|\text{Im}(z)| \to \infty$).
+
+---
+
+## Cuestionario
+
+<QuizMultipleChoice 
+  question="A diferencia de las funciones trigonométricas reales, ¿qué ocurre con |sin z| en los complejos?"
+  options={[
+    "No está acotada en C (puede tomar valores arbitrariamente grandes).",
+    "Siempre es menor o igual a 1 para todo z en C.",
+    "Solo toma valores imaginarios puros.",
+    "Es idénticamente cero."
+  ]}
+  correctIndex={0}
+  explanation="Dado que sin(iy) = i sinh(y), cuando |y| → ∞, sinh(y) crece exponencialmente sin cota."
+/>

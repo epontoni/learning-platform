@@ -1,0 +1,33 @@
+# Unicidad de las Representaciones en Serie
+
+La representación de una función dada en serie de potencias (o serie de Laurent) en una región especificada es estrictamente **única**.
+
+## Teorema de Unicidad de Taylor
+
+Si en un disco $|z - z_0| < R$ se tiene:
+
+$$f(z) = \sum_{n=0}^\infty a_n (z - z_0)^n = \sum_{n=0}^\infty b_n (z - z_0)^n$$
+
+entonces $a_n = b_n$ para todo $n = 0, 1, 2, \dots$, y obligatoriamente $a_n = \frac{f^{(n)}(z_0)}{n!}$.
+
+## Teorema de Unicidad de Laurent
+
+Si una serie $\sum_{n=-\infty}^\infty c_n (z - z_0)^n$ converge a $f(z)$ en un anillo $R_1 < |z - z_0| < R_2$, los coeficientes $c_n$ coinciden necesariamente con los coeficientes dados por las fórmulas integrales de Laurent.
+
+> **Importancia práctica**: Esto implica que cualquier método algebraico válido (fracciones simples, sustituciones, derivación, etc.) que produzca una serie en el anillo correcto genera con certeza la verdadera serie de Taylor o Laurent.
+
+---
+
+## Cuestionario
+
+<QuizMultipleChoice 
+  question="Si se obtiene una serie de potencias válida para f(z) mediante manipulación algebraica en un disco, ¿es idéntica a su serie de Taylor?"
+  options={[
+    "Sí, debido al teorema de unicidad de los desarrollos en serie.",
+    "No, únicamente si se calculan todas las derivadas f^(n)(z₀).",
+    "Solo coincide para los tres primeros términos.",
+    "Depende de si f(z) es real o compleja."
+  ]}
+  correctIndex={0}
+  explanation="El teorema de unicidad establece que cualquier serie de potencias convergente a f(z) en un disco coincide término a término con su serie de Taylor."
+/>

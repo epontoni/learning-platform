@@ -1,0 +1,72 @@
+{
+  "id": "unidad-2",
+  "title": "Unidad 2: Funciones analíticas",
+  "description": "Funciones de una variable compleja, límites, continuidad, derivadas complejas, ecuaciones de Cauchy-Riemann, condiciones de analiticidad y funciones armónicas.",
+  "topics": [
+    {
+      "id": "09-funciones-de-una-variable-compleja",
+      "title": "9. Funciones de una variable compleja",
+      "duration": "15 min"
+    },
+    {
+      "id": "10-aplicaciones",
+      "title": "10. Aplicaciones",
+      "duration": "18 min"
+    },
+    {
+      "id": "11-limites",
+      "title": "11. Límites",
+      "duration": "20 min"
+    },
+    {
+      "id": "12-teoremas-sobre-limites",
+      "title": "12. Teoremas sobre límites",
+      "duration": "18 min"
+    },
+    {
+      "id": "13-limites-y-el-punto-del-infinito",
+      "title": "13. Límites y el punto del infinito",
+      "duration": "18 min"
+    },
+    {
+      "id": "14-continuidad",
+      "title": "14. Continuidad",
+      "duration": "15 min"
+    },
+    {
+      "id": "15-derivadas",
+      "title": "15. Derivadas",
+      "duration": "22 min"
+    },
+    {
+      "id": "16-formulas-de-derivacion",
+      "title": "16. Fórmulas de derivación",
+      "duration": "18 min"
+    },
+    {
+      "id": "17-ecuaciones-de-cauchy-riemann",
+      "title": "17. Ecuaciones de Cauchy-Riemann",
+      "duration": "25 min"
+    },
+    {
+      "id": "18-condiciones-suficientes",
+      "title": "18. Condiciones suficientes",
+      "duration": "20 min"
+    },
+    {
+      "id": "19-coordenadas-polares",
+      "title": "19. Coordenadas polares",
+      "duration": "20 min"
+    },
+    {
+      "id": "20-funciones-analiticas",
+      "title": "20. Funciones analíticas",
+      "duration": "22 min"
+    },
+    {
+      "id": "21-funciones-armonicas",
+      "title": "21. Funciones armónicas",
+      "duration": "22 min"
+    }
+  ]
+}

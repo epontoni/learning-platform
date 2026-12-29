@@ -1,0 +1,259 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { NextRequest } from 'next/server';
+
+const mockCookiesGet = vi.fn();
+vi.mock('next/headers', () => ({
+  cookies: async () => ({
+    get: mockCookiesGet,
+    set: vi.fn(),
+    delete: vi.fn(),
+  }),
+  headers: async () => new Headers({ 'x-forwarded-for': '127.0.0.1' }),
+}));
+
+import { proxy } from '@/proxy';
+import { GET as adminOverviewGet } from '@/app/api/admin/overview/route';
+import { POST as adminCoursesPost, DELETE as adminCoursesDelete } from '@/app/api/admin/courses/route';
+import { PUT as adminLessonsReorder } from '@/app/api/admin/lessons/route';
+import {
+  GET as adminAuthorsGet,
+  POST as adminAuthorsPost,
+  DELETE as adminAuthorsDelete,
+} from '@/app/api/admin/courses/[courseId]/authors/route';
+import {
+  GET as adminCategoriesGet,
+  POST as adminCategoriesPost,
+} from '@/app/api/admin/categories/route';
+import {
+  GET as adminVideosGet,
+  POST as adminVideosPost,
+  DELETE as adminVideosDelete,
+} from '@/app/api/admin/videos/route';
+import { GET as mediaStreamGet } from '@/app/api/media/stream/[videoId]/route';
+import { checkCourseAccess } from '@/lib/auth/permissions';
+import { POST as loginPost } from '@/app/api/auth/login/route';
+import { POST as chatPost } from '@/app/api/chat/route';
+import { GET as paymentStatusGet } from '@/app/api/payments/status/route';
+import { POST as paymentCheckoutPost } from '@/app/api/payments/checkout/route';
+import { POST as webhookPost } from '@/app/api/webhooks/mercadopago/route';
+
+describe('API Route Security & Proxy Integration Tests', () => {
+  beforeEach(() => {
+    mockCookiesGet.mockReturnValue(undefined);
+    delete process.env.DATABASE_URL;
+  });
+
+  it('proxy redirects anonymous users away from /admin and /dashboard and sets security headers', () => {
+    const adminReq = new NextRequest('http://localhost:3000/admin');
+    const adminRes = proxy(adminReq);
+    expect(adminRes.status).toBe(307);
+    expect(adminRes.headers.get('location')).toContain('/login?next=%2Fadmin');
+
+    const dashReq = new NextRequest('http://localhost:3000/dashboard');
+    const dashRes = proxy(dashReq);
+    expect(dashRes.status).toBe(307);
+    expect(dashRes.headers.get('location')).toContain('/login?next=%2Fdashboard');
+
+    const pubReq = new NextRequest('http://localhost:3000/explorar');
+    const pubRes = proxy(pubReq);
+    expect(pubRes.headers.get('X-Content-Type-Options')).toBe('nosniff');
+    expect(pubRes.headers.get('X-Frame-Options')).toBe('SAMEORIGIN');
+    expect(pubRes.headers.get('Referrer-Policy')).toBe('strict-origin-when-cross-origin');
+  });
+
+  it('rejects unauthenticated requests to protected admin and payment routes', async () => {
+    const adminRes = await adminOverviewGet();
+    expect(adminRes.status).toBe(401);
+
+    const sameOriginHeaders = {
+      'Content-Type': 'application/json',
+      host: 'localhost:3000',
+      origin: 'http://localhost:3000',
+    };
+
+    const createCourseRes = await adminCoursesPost(
+      new Request('http://localhost:3000/api/admin/courses', {
+        method: 'POST',
+        headers: sameOriginHeaders,
+        body: JSON.stringify({ title: 'Nuevo', description: 'Desc', category: 'Álgebra' }),
+      })
+    );
+    expect(createCourseRes.status).toBe(401);
+
+    const deleteCourseRes = await adminCoursesDelete(
+      new Request('http://localhost:3000/api/admin/courses?id=fake', {
+        method: 'DELETE',
+        headers: sameOriginHeaders,
+      })
+    );
+    expect(deleteCourseRes.status).toBe(401);
+
+    const reorderLessonsRes = await adminLessonsReorder(
+      new Request('http://localhost:3000/api/admin/lessons', {
+        method: 'PUT',
+        headers: sameOriginHeaders,
+        body: JSON.stringify({ unitId: 'u1', orderedLessonIds: ['l1', 'l2'] }),
+      })
+    );
+    expect(reorderLessonsRes.status).toBe(401);
+
+    const authorsCtx = { params: Promise.resolve({ courseId: 'course-1' }) };
+    const authorsGetRes = await adminAuthorsGet(
+      new Request('http://localhost:3000/api/admin/courses/course-1/authors'),
+      authorsCtx
+    );
+    expect(authorsGetRes.status).toBe(401);
+
+    const authorsPostRes = await adminAuthorsPost(
+      new Request('http://localhost:3000/api/admin/courses/course-1/authors', {
+        method: 'POST',
+        headers: sameOriginHeaders,
+        body: JSON.stringify({ email: 'coauthor@example.com' }),
+      }),
+      authorsCtx
+    );
+    expect(authorsPostRes.status).toBe(401);
+
+    const authorsDeleteRes = await adminAuthorsDelete(
+      new Request('http://localhost:3000/api/admin/courses/course-1/authors?userId=u2', {
+        method: 'DELETE',
+        headers: sameOriginHeaders,
+      }),
+      authorsCtx
+    );
+    expect(authorsDeleteRes.status).toBe(401);
+
+    const categoriesGetRes = await adminCategoriesGet();
+    expect(categoriesGetRes.status).toBe(401);
+
+    const categoriesPostRes = await adminCategoriesPost(
+      new Request('http://localhost:3000/api/admin/categories', {
+        method: 'POST',
+        headers: sameOriginHeaders,
+        body: JSON.stringify({ name: 'Estadística' }),
+      })
+    );
+    expect(categoriesPostRes.status).toBe(401);
+
+    const videosGetRes = await adminVideosGet(
+      new Request('http://localhost:3000/api/admin/videos?courseId=course-1')
+    );
+    expect(videosGetRes.status).toBe(401);
+
+    const videosPostRes = await adminVideosPost(
+      new Request('http://localhost:3000/api/admin/videos', {
+        method: 'POST',
+        headers: sameOriginHeaders,
+        body: JSON.stringify({
+          courseId: 'course-1',
+          title: 'Clase 1',
+          youtubeUrl: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+        }),
+      })
+    );
+    expect(videosPostRes.status).toBe(401);
+
+    const videosDeleteRes = await adminVideosDelete(
+      new Request('http://localhost:3000/api/admin/videos?id=vid-1', {
+        method: 'DELETE',
+        headers: sameOriginHeaders,
+      })
+    );
+    expect(videosDeleteRes.status).toBe(401);
+
+    const streamNoTokenRes = await mediaStreamGet(
+      new Request('http://localhost:3000/api/media/stream/vid-1'),
+      { params: Promise.resolve({ videoId: 'vid-1' }) }
+    );
+    expect(streamNoTokenRes.status).toBe(403);
+
+    const streamBadTokenRes = await mediaStreamGet(
+      new Request('http://localhost:3000/api/media/stream/vid-1?token=fake.sig'),
+      { params: Promise.resolve({ videoId: 'vid-1' }) }
+    );
+    expect(streamBadTokenRes.status).toBe(403);
+
+    const previewAccess = await checkCourseAccess(null, 'paid-course', {
+      lessonIsFreePreview: true,
+    });
+    expect(previewAccess).toEqual({ allowed: true, reason: 'FREE_PREVIEW' });
+
+    const statusRes = await paymentStatusGet(
+      new Request('http://localhost:3000/api/payments/status?ref=test')
+    );
+    expect(statusRes.status).toBe(401);
+
+    const checkoutRes = await paymentCheckoutPost(
+      new Request('http://localhost:3000/api/payments/checkout', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          host: 'localhost:3000',
+          origin: 'http://localhost:3000',
+        },
+        body: JSON.stringify({ courseSlug: 'estructuras-algebraicas' }),
+      })
+    );
+    expect(checkoutRes.status).toBe(401);
+  });
+
+  it('blocks cross-origin mutations via CSRF Origin check and validates login payload', async () => {
+    const csrfRes = await loginPost(
+      new Request('http://localhost:3000/api/auth/login', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          host: 'localhost:3000',
+          origin: 'https://evil-attacker.example',
+        },
+        body: JSON.stringify({ email: 'a@b.com', password: 'secret' }),
+      })
+    );
+    expect(csrfRes.status).toBe(403);
+
+    process.env.DATABASE_URL = 'postgresql://postgres:postgres@localhost:5432/emanuelp';
+    const badBodyRes = await loginPost(
+      new Request('http://localhost:3000/api/auth/login', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          host: 'localhost:3000',
+          origin: 'http://localhost:3000',
+        },
+        body: JSON.stringify({ email: 'not-an-email', password: '' }),
+      })
+    );
+    expect(badBodyRes.status).toBe(400);
+  });
+
+  it('rejects empty messages in /api/chat and unverified webhooks cleanly', async () => {
+    const chatRes = await chatPost(
+      new Request('http://localhost:3000/api/chat', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          host: 'localhost:3000',
+          origin: 'http://localhost:3000',
+        },
+        body: JSON.stringify({ message: '   ' }),
+      })
+    );
+    expect(chatRes.status).toBe(400);
+
+    const whRes = await webhookPost(
+      new Request('http://localhost:3000/api/webhooks/mercadopago', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-signature': 'ts=123,v1=invalid',
+          'x-request-id': 'req-1',
+        },
+        body: JSON.stringify({ type: 'payment', data: { id: '999' } }),
+      })
+    );
+    // Without DATABASE_URL configured returns 503 with signatureValid=false
+    expect(whRes.status).toBe(503);
+    const json = await whRes.json();
+    expect(json.signatureValid).toBe(false);
+  });
+});

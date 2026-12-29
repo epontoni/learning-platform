@@ -1,0 +1,47 @@
+{
+  "id": "unidad-3",
+  "title": "Unidad 3: Funciones elementales",
+  "description": "La función exponencial compleja, funciones trigonométricas e hiperbólicas, el logaritmo complejo y sus ramas, exponentes complejos y funciones inversas.",
+  "topics": [
+    {
+      "id": "22-la-funcion-exponencial",
+      "title": "22. La función exponencial",
+      "duration": "18 min"
+    },
+    {
+      "id": "23-otras-propiedades-de-exp-z",
+      "title": "23. Otras propiedades de exp z",
+      "duration": "18 min"
+    },
+    {
+      "id": "24-funciones-trigonometricas",
+      "title": "24. Funciones trigonométricas",
+      "duration": "20 min"
+    },
+    {
+      "id": "25-funciones-hiperbolicas",
+      "title": "25. Funciones hiperbólicas",
+      "duration": "18 min"
+    },
+    {
+      "id": "26-la-funcion-logaritmo-y-sus-ramas",
+      "title": "26. La función logaritmo y sus ramas",
+      "duration": "25 min"
+    },
+    {
+      "id": "27-otras-propiedades-de-los-logaritmos",
+      "title": "27. Otras propiedades de los logaritmos",
+      "duration": "20 min"
+    },
+    {
+      "id": "28-exponentes-complejos",
+      "title": "28. Exponentes complejos",
+      "duration": "22 min"
+    },
+    {
+      "id": "29-funciones-trigonometricas-e-hiperbolicas-inversas",
+      "title": "29. Funciones trigonométricas e hiperbólicas inversas",
+      "duration": "22 min"
+    }
+  ]
+}

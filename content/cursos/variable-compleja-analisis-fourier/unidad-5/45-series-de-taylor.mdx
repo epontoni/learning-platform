@@ -1,0 +1,31 @@
+# Teorema de Taylor
+
+El **Teorema de Taylor** garantiza que toda función analítica en un disco abierto puede representarse de forma única mediante una serie de potencias centrada en dicho punto.
+
+## Enunciado del Teorema de Taylor
+
+Sea $f$ analítica en un disco abierto $|z - z_0| < R_0$. Entonces, en cada punto de dicho disco, $f(z)$ admite el desarrollo en serie:
+
+$$f(z) = \sum_{n=0}^\infty a_n (z - z_0)^n$$
+
+donde los coeficientes $a_n$ vienen dados por:
+
+$$a_n = \frac{f^{(n)}(z_0)}{n!} = \frac{1}{2\pi i} \oint_C \frac{f(s)}{(s - z_0)^{n+1}} \, ds$$
+
+Si el centro es el origen $z_0 = 0$, la serie se denomina **serie de Maclaurin**.
+
+---
+
+## Cuestionario
+
+<QuizMultipleChoice 
+  question="¿Cuál es la fórmula para los coeficientes a_n en el desarrollo en serie de Taylor de f(z) centrado en z₀?"
+  options={[
+    "a_n = f^(n)(z₀) / n!",
+    "a_n = f(z₀) / n",
+    "a_n = n! · f^(n)(z₀)",
+    "a_n = f'(z₀)^n"
+  ]}
+  correctIndex={0}
+  explanation="Por el teorema de Taylor, los coeficientes de la serie de potencias corresponden a a_n = f^(n)(z₀) / n!."
+/>

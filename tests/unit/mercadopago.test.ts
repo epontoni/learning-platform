@@ -1,0 +1,102 @@
+import crypto from 'crypto';
+import { describe, it, expect } from 'vitest';
+import {
+  verifyMercadoPagoSignature,
+  mapMpOrderStatus,
+  mapMpPaymentStatus,
+  mapMpPreapprovalStatus,
+  calculateDiscountedAmount,
+} from '@/lib/payments/mercadopago';
+
+describe('Mercado Pago Security & Pricing', () => {
+  const secret = 'test_webhook_secret_key_123';
+
+  it('accepts a valid HMAC-SHA256 x-signature header', () => {
+    const ts = String(Math.floor(Date.now() / 1000));
+    const requestId = 'req-abc-123';
+    const dataId = '987654321';
+    const manifest = `id:${dataId};request-id:${requestId};ts:${ts};`;
+    const v1 = crypto.createHmac('sha256', secret).update(manifest).digest('hex');
+
+    const res = verifyMercadoPagoSignature({
+      xSignature: `ts=${ts},v1=${v1}`,
+      xRequestId: requestId,
+      dataId,
+      secret,
+    });
+    expect(res.valid).toBe(true);
+  });
+
+  it('rejects tampered signatures and expired timestamps', () => {
+    const oldTs = String(Math.floor(Date.now() / 1000) - 3600);
+    const manifest = `id:123;request-id:req-1;ts:${oldTs};`;
+    const v1 = crypto.createHmac('sha256', secret).update(manifest).digest('hex');
+
+    expect(
+      verifyMercadoPagoSignature({
+        xSignature: `ts=${oldTs},v1=${v1}`,
+        xRequestId: 'req-1',
+        dataId: '123',
+        secret,
+      }).valid
+    ).toBe(false);
+
+    const nowTs = String(Math.floor(Date.now() / 1000));
+    expect(
+      verifyMercadoPagoSignature({
+        xSignature: `ts=${nowTs},v1=${'0'.repeat(64)}`,
+        xRequestId: 'req-1',
+        dataId: '123',
+        secret,
+      }).valid
+    ).toBe(false);
+  });
+
+  it('accepts valid HMAC-SHA256 x-signature for alphanumeric Orders API IDs', () => {
+    const ts = String(Math.floor(Date.now() / 1000));
+    const requestId = 'req-order-456';
+    const orderId = 'ORD01J8XYZ123';
+    const manifest = `id:${orderId.toLowerCase()};request-id:${requestId};ts:${ts};`;
+    const v1 = crypto.createHmac('sha256', secret).update(manifest).digest('hex');
+
+    const res = verifyMercadoPagoSignature({
+      xSignature: `ts=${ts},v1=${v1}`,
+      xRequestId: requestId,
+      dataId: orderId,
+      secret,
+    });
+    expect(res.valid).toBe(true);
+  });
+
+  it('maps Mercado Pago orders, payments, and subscription statuses deterministically', () => {
+    expect(mapMpOrderStatus('processed', 'accredited')).toBe('APPROVED');
+    expect(mapMpOrderStatus('processed', 'refunded')).toBe('REFUNDED');
+    expect(mapMpOrderStatus('failed')).toBe('REJECTED');
+    expect(mapMpOrderStatus('canceled')).toBe('CANCELLED');
+    expect(mapMpOrderStatus('action_required')).toBe('IN_PROCESS');
+    expect(mapMpOrderStatus('created')).toBe('PENDING');
+    expect(mapMpPaymentStatus('approved')).toBe('APPROVED');
+    expect(mapMpPaymentStatus('rejected')).toBe('REJECTED');
+    expect(mapMpPaymentStatus('in_process')).toBe('IN_PROCESS');
+    expect(mapMpPaymentStatus('refunded')).toBe('REFUNDED');
+    expect(mapMpPreapprovalStatus('authorized')).toBe('AUTHORIZED');
+    expect(mapMpPreapprovalStatus('cancelled')).toBe('CANCELLED');
+  });
+
+  it('calculates percentage and fixed discounts without going negative', () => {
+    expect(
+      calculateDiscountedAmount({
+        baseAmountCents: 100000,
+        discountType: 'PERCENTAGE',
+        discountValue: 25,
+      })
+    ).toBe(75000);
+    expect(
+      calculateDiscountedAmount({
+        baseAmountCents: 5000,
+        discountType: 'FIXED_AMOUNT',
+        discountValue: 9000,
+      })
+    ).toBe(0);
+  });
+});

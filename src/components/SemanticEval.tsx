@@ -5,6 +5,7 @@ import { useMDXContext } from './MDXContext';
 import { useProgress } from '@/hooks/useProgress';
 import { Brain, Loader2, CheckCircle2, AlertTriangle, Send } from 'lucide-react';
 import { MathRenderer } from '@/components/MathRenderer';
+import { MathEditor } from '@/components/math/MathEditor';
 
 interface SemanticEvalProps {
   prompt: string;
@@ -17,18 +18,17 @@ interface EvalResponse {
 
 export function SemanticEval({ prompt }: SemanticEvalProps) {
   const { courseId, unitId, topicId, content } = useMDXContext();
-  const { markCompleted, getTopicProgress } = useProgress();
+  const { markCompleted } = useProgress();
 
   const [value, setValue] = React.useState('');
   const [loading, setLoading] = React.useState(false);
   const [result, setResult] = React.useState<EvalResponse | null>(null);
   const [error, setError] = React.useState<string | null>(null);
+  const startedAtRef = React.useRef<number>(0);
 
-  // Sync state if already completed in localStorage
   React.useEffect(() => {
-    const topicProgress = getTopicProgress(courseId, unitId, topicId);
-    // If the topic is completed, we don't force load a result, but they can see it's completed
-  }, [courseId, unitId, topicId, getTopicProgress]);
+    startedAtRef.current = Date.now();
+  }, []);
 
   const handleEvaluate = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -41,86 +41,110 @@ export function SemanticEval({ prompt }: SemanticEvalProps) {
     try {
       const response = await fetch('/api/chat', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           message: value,
           context: content,
+          courseSlug: courseId,
+          unitSlug: unitId,
+          lessonSlug: topicId,
           mode: 'eval',
           promptObjective: prompt,
         }),
       });
 
       if (!response.ok) {
-        throw new Error('La evaluación por IA falló. Verifica que la API Key de Gemini esté configurada.');
+        const errJson = await response.json().catch(() => ({}));
+        throw new Error(
+          errJson.error || 'La evaluación por IA falló. Verificá que GEMINI_API_KEY esté configurada.'
+        );
       }
 
       const data = await response.json();
-      
+
       let parsedResult: EvalResponse;
       try {
-        // Try parsing JSON if next route sends structured JSON
         if (typeof data.message === 'string') {
-          parsedResult = JSON.parse(data.message);
+          parsedResult = JSON.parse(data.message) as EvalResponse;
         } else {
-          parsedResult = data.message;
+          parsedResult = data.message as EvalResponse;
         }
-      } catch (e) {
-        // Fallback if the AI returned non-json string for some reason
+      } catch {
         parsedResult = {
-          passed: data.passed !== undefined ? data.passed : false,
-          feedback: typeof data.message === 'string' ? data.message : 'No se pudo analizar el formato.',
+          passed: Boolean(data.passed),
+          feedback:
+            typeof data.message === 'string'
+              ? data.message
+              : 'No se pudo analizar el formato de evaluación.',
         };
       }
 
       setResult(parsedResult);
-      
+
+      // Persist semantic evaluation attempt in DB when logged in
+      void fetch('/api/exercises/attempt', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          courseSlug: courseId,
+          unitSlug: unitId,
+          lessonSlug: topicId,
+          submittedAnswer: { response: value },
+          isCorrectOverride: Boolean(parsedResult.passed),
+          feedbackOverride: parsedResult.feedback,
+          timeSpentSeconds: Math.round((Date.now() - startedAtRef.current) / 1000),
+        }),
+      }).catch(() => {
+        // ignore if unauthenticated
+      });
+
       if (parsedResult.passed) {
         markCompleted(courseId, unitId, topicId, true);
       }
-    } catch (err: any) {
-      console.error(err);
-      setError(err.message || 'Error de red al intentar conectar con el tutor de IA.');
+    } catch (err: unknown) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'Error de red al intentar conectar con el tutor de IA.'
+      );
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div className="my-8 p-6 bg-slate-50 dark:bg-slate-900/50 border border-slate-200 dark:border-slate-800/80 rounded-xl">
-      <div className="flex items-start space-x-3 mb-4">
-        <Brain className="h-6 w-6 text-primary-500 shrink-0 mt-0.5" />
+    <div className="my-8 p-6 bg-[var(--bg-primary)]/60 border border-[var(--glass-border)] rounded-2xl space-y-4">
+      <div className="flex items-start space-x-3">
+        <Brain className="h-6 w-6 text-[var(--accent)] shrink-0 mt-0.5" />
         <div>
-          <h3 className="text-lg font-semibold text-slate-800 dark:text-slate-100">
+          <h3 className="text-base md:text-lg font-semibold text-[var(--text-primary)]">
             Evaluación Conceptual de IA
           </h3>
-          <div className="text-sm text-slate-600 dark:text-slate-400 mt-1">
+          <div className="text-sm text-[var(--text-secondary)] mt-1">
             <MathRenderer text={prompt} />
           </div>
         </div>
       </div>
 
       <form onSubmit={handleEvaluate} className="space-y-4">
-        <textarea
+        <MathEditor
           value={value}
-          onChange={(e) => setValue(e.target.value)}
-          disabled={loading}
+          onChange={setValue}
           rows={5}
-          placeholder="Escribe tu justificación paso a paso usando lógica formal. Puedes mencionar cuantificadores y contradicciones..."
-          className="w-full p-4 border border-slate-200 dark:border-slate-800 rounded-xl bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 focus:ring-2 focus:ring-primary-500 focus:border-transparent outline-none transition-all duration-200 text-sm font-sans"
+          label="Escribí tu justificación o demostración (admite LaTeX)"
+          placeholder="Desarrollá tu razonamiento paso a paso usando lógica formal, cuantificadores y propiedades..."
         />
 
         <div className="flex justify-end">
           <button
             type="submit"
             disabled={loading || !value.trim()}
-            className="flex items-center space-x-2 py-2.5 px-5 bg-primary-600 hover:bg-primary-700 disabled:bg-slate-200 dark:disabled:bg-slate-800 disabled:text-slate-400 dark:disabled:text-slate-600 text-white font-semibold rounded-xl transition-all duration-200"
+            className="flex items-center space-x-2 py-2.5 px-5 bg-[var(--accent)] hover:bg-[var(--accent-hover)] disabled:bg-[var(--bg-tertiary)] disabled:text-[var(--text-muted)] text-white font-semibold rounded-xl transition-all duration-200 text-xs"
           >
             {loading ? (
               <>
                 <Loader2 className="h-4 w-4 animate-spin" />
-                <span>Evaluando con Gemini...</span>
+                <span>Evaluando con IA...</span>
               </>
             ) : (
               <>
@@ -133,17 +157,17 @@ export function SemanticEval({ prompt }: SemanticEvalProps) {
       </form>
 
       {error && (
-        <div className="mt-4 p-4 border border-rose-200 bg-rose-50/50 dark:border-rose-900/50 dark:bg-rose-950/20 text-rose-800 dark:text-rose-300 rounded-xl text-sm">
+        <div className="p-4 border border-rose-500/30 bg-rose-500/10 text-rose-700 dark:text-rose-300 rounded-xl text-xs">
           {error}
         </div>
       )}
 
       {result && (
         <div
-          className={`mt-6 p-5 border rounded-xl transition-all duration-300 ${
+          className={`p-5 border rounded-xl transition-all duration-300 ${
             result.passed
-              ? 'bg-emerald-50/30 border-emerald-200/50 text-emerald-950 dark:bg-emerald-950/10 dark:border-emerald-900/50 dark:text-emerald-300'
-              : 'bg-amber-50/30 border-amber-200/50 text-amber-950 dark:bg-amber-950/10 dark:border-amber-900/50 dark:text-amber-300'
+              ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-800 dark:text-emerald-300'
+              : 'bg-amber-500/10 border-amber-500/30 text-amber-800 dark:text-amber-300'
           }`}
         >
           <div className="flex items-start space-x-3">
@@ -153,8 +177,8 @@ export function SemanticEval({ prompt }: SemanticEvalProps) {
               <AlertTriangle className="h-6 w-6 text-amber-500 shrink-0 mt-0.5" />
             )}
             <div>
-              <h4 className="font-bold text-base mb-1">
-                {result.passed ? 'Demostración Aprobada' : 'Demostración con Errores Lógicos'}
+              <h4 className="font-bold text-sm mb-1">
+                {result.passed ? 'Demostración Aprobada' : 'Demostración con Observaciones Lógicas'}
               </h4>
               <div className="text-sm opacity-90 leading-relaxed">
                 <MathRenderer text={result.feedback} />

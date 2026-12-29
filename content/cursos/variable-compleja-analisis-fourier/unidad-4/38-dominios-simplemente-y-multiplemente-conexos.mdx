@@ -1,0 +1,33 @@
+# Dominios Conexos: Simples y Múltiples
+
+La topología del dominio juega un papel determinante en la validez del teorema de integración de Cauchy.
+
+## Dominio Simplemente Conexo
+
+Un dominio $D$ es **simplemente conexo** si no tiene "agujeros". Formalmente, todo contorno cerrado simple contenido en $D$ encierra únicamente puntos que también pertenecen a $D$.
+*Ejemplos*: El disco abierto $|z| < 1$, el semiplano superior $\text{Im}(z) > 0$.
+
+## Dominio Múltiplemente Conexo y Principio de Deformación
+
+Un dominio que no es simplemente conexo tiene uno o más agujeros (como una corona circular $r_1 < |z| < r_2$).
+
+### Principio de Deformación de Contornos
+Si $C_1$ y $C_2$ son contornos cerrados simples con la misma orientación, y $f$ es analítica en la región entre ambos contornos y sobre ellos:
+
+$$\oint_{C_1} f(z) \, dz = \oint_{C_2} f(z) \, dz$$
+
+---
+
+## Cuestionario
+
+<QuizMultipleChoice 
+  question="¿Cuál de los siguientes dominios es simplemente conexo?"
+  options={[
+    "El disco abierto {z ∈ C : |z| < 2}",
+    "El anillo o corona circular {z ∈ C : 1 < |z| < 3}",
+    "El plano perforado C \ {0}",
+    "El plano complejo sin el conjunto de los enteros Z"
+  ]}
+  correctIndex={0}
+  explanation="Un disco abierto no tiene agujeros interiores; cualquier curva cerrada simple dentro del disco solo encierra puntos del propio disco."
+/>

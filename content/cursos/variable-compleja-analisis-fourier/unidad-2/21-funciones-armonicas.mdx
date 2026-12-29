@@ -1,0 +1,33 @@
+# Funciones Armónicas
+
+Existe una íntima conexión entre las funciones analíticas de variable compleja y las soluciones de la **ecuación diferencial de Laplace** en física matemática.
+
+## Definición de Función Armónica
+
+Una función real $H(x, y)$ de clase $C^2$ en un dominio $D \subset \mathbb{R}^2$ es **armónica** si satisface la ecuación de Laplace:
+
+$$\Delta H = \frac{\partial^2 H}{\partial x^2} + \frac{\partial^2 H}{\partial y^2} = 0$$
+
+## Teorema Fundamental
+
+Si $f(z) = u(x, y) + i v(x, y)$ es analítica en un dominio $D$, entonces sus funciones componentes $u$ y $v$ son **ambas armónicas** en $D$:
+
+$$u_{xx} + u_{yy} = 0 \quad \text{y} \quad v_{xx} + v_{yy} = 0$$
+
+Se dice que $v$ es la **armónica conjugada** de $u$.
+
+---
+
+## Cuestionario
+
+<QuizMultipleChoice 
+  question="Si f(z) = u + iv es analítica, ¿qué ecuación diferencial satisfacen obligatoriamente u y v?"
+  options={[
+    "La ecuación de Laplace: ∂²/∂x² + ∂²/∂y² = 0",
+    "La ecuación de onda: ∂²/∂x² - ∂²/∂y² = 0",
+    "La ecuación del calor: ∂/∂x - ∂²/∂y² = 0",
+    "La ecuación de Poisson con fuente constante no nula."
+  ]}
+  correctIndex={0}
+  explanation="Diferenciando las ecuaciones de Cauchy-Riemann se deduce directamente que uxx + uyy = 0 y vxx + vyy = 0."
+/>

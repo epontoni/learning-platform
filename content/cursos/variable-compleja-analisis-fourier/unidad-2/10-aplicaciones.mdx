@@ -1,0 +1,37 @@
+# Aplicaciones y Transformaciones Geométricas
+
+Una función compleja $w = f(z)$ no puede graficarse fácilmente mediante un único gráfico tridimensional ordinario porque tanto el dominio como el codominio tienen dimensión dos.
+
+## Mapeo entre Planos
+
+Por este motivo, las funciones de variable compleja se estudian como **aplicaciones o mapeos** que transforman figuras geométricas del plano $z$ (con ejes $x, y$) en figuras del plano $w$ (con ejes $u, v$).
+
+### Transformaciones Elementales
+
+1. **Traslación**:
+   $$w = z + b, \quad b \in \mathbb{C}$$
+   Desplaza cada punto por el vector $(\text{Re}(b), \text{Im}(b))$.
+
+2. **Rotación y Dilatación**:
+   $$w = az, \quad a = |a|e^{i\alpha}$$
+   Gira el plano en un ángulo $\alpha = \text{Arg}(a)$ y lo expande o contrae por el factor $|a|$.
+
+3. **Inversión**:
+   $$w = \frac{1}{z}$$
+   Mapea el interior del círculo unitario en el exterior y transforma rectas y circunferencias en rectas o circunferencias.
+
+---
+
+## Cuestionario
+
+<QuizMultipleChoice 
+  question="¿Qué efecto geométrico produce la transformación w = i z sobre cualquier punto z del plano complejo?"
+  options={[
+    "Una rotación de 90° en sentido antihorario alrededor del origen.",
+    "Una reflexión respecto al eje vertical.",
+    "Una traslación vertical de una unidad hacia arriba.",
+    "Una rotación de 180° alrededor del origen."
+  ]}
+  correctIndex={0}
+  explanation="Dado que i = e^(iπ/2), multiplicar por i equivale a rotar un ángulo de π/2 radianes (90°) en sentido antihorario sin modificar el módulo."
+/>

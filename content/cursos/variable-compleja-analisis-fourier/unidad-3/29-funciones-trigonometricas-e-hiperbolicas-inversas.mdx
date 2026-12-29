@@ -1,0 +1,36 @@
+# Funciones Trigonométricas e Hiperbólicas Inversas
+
+Las inversas de las funciones trigonométricas e hiperbólicas complejas se expresan explícitamente en términos del logaritmo complejo.
+
+## Fórmulas de Inversión
+
+1. **Arco seno**:
+   $$\arcsin z = -i \log\left(iz + \sqrt{1 - z^2}\right)$$
+
+2. **Arco coseno**:
+   $$\arccos z = -i \log\left(z + i\sqrt{1 - z^2}\right)$$
+
+3. **Arco tangente**:
+   $$\arctan z = \frac{i}{2} \log\left(\frac{i + z}{i - z}\right) = \frac{1}{2i} \log\left(\frac{1 + iz}{1 - iz}\right)$$
+
+## Derivadas
+
+Para las ramas correspondientes:
+
+$$\frac{d}{dz}\arcsin z = \frac{1}{\sqrt{1 - z^2}}, \quad \frac{d}{dz}\arctan z = \frac{1}{1 + z^2}$$
+
+---
+
+## Cuestionario
+
+<QuizMultipleChoice 
+  question="¿Cuál es la derivada de arctan(z) en el plano complejo?"
+  options={[
+    "1 / (1 + z²)",
+    "1 / (1 - z²)",
+    "1 / √(1 - z²)",
+    "-1 / (1 + z²)"
+  ]}
+  correctIndex={0}
+  explanation="La derivada de arctan(z) en variable compleja es 1/(1 + z²), idéntica a la fórmula del cálculo real."
+/>

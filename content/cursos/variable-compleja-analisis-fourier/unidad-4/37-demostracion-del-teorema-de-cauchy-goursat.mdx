@@ -1,0 +1,33 @@
+# Demostración del Teorema de Cauchy-Goursat
+
+A partir del lema de subdivisión, se formaliza la demostración completa del teorema.
+
+## Estructura de la Prueba
+
+Alrededor del punto límite $z_0$, la definición de derivada permite expresar $f(z)$ como:
+
+$$f(z) = f(z_0) + f'(z_0)(z - z_0) + \varepsilon(z)(z - z_0)$$
+
+donde $\lim_{z \to z_0} \varepsilon(z) = 0$.
+
+Al integrar sobre el contorno del rectángulo en el paso $n$-ésimo $C_n$:
+
+$$\oint_{C_n} f(z) \, dz = \oint_{C_n} [f(z_0) + f'(z_0)(z - z_0)] \, dz + \oint_{C_n} \varepsilon(z)(z - z_0) \, dz$$
+
+Los dos primeros términos admiten primitivas exactas en todo $\mathbb{C}$, por lo que su integral a lo largo de cualquier contorno cerrado es idénticamente cero. Acotando el término del error residual $\varepsilon(z)$, se demuestra rigurosamente que la integral original debe ser nula.
+
+---
+
+## Cuestionario
+
+<QuizMultipleChoice 
+  question="En la demostración de Goursat, ¿por qué ∮_C [f(z₀) + f'(z₀)(z - z₀)] dz es exactamente 0?"
+  options={[
+    "Porque el integrando es una función polinómica lineal que posee primitiva analítica exacta en todo el plano.",
+    "Porque f'(z₀) es cero obligatoriamente.",
+    "Porque el contorno C tiene longitud nula.",
+    "Porque el radio de convergencia es infinito."
+  ]}
+  correctIndex={0}
+  explanation="Tanto las constantes como (z - z₀) poseen primitivas globales (F(z) = f(z₀)z y G(z) = ½(z - z₀)²), por lo que sus integrales sobre cualquier curva cerrada se anulan."
+/>

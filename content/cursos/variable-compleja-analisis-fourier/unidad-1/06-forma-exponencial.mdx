@@ -1,0 +1,41 @@
+# Forma Exponencial y Fórmula de Euler
+
+La conexión profunda entre la función exponencial y las funciones trigonométricas en el dominio complejo se establece mediante la célebre **fórmula de Euler**:
+
+$$e^{i\theta} = \cos\theta + i\sin\theta$$
+
+## Notación Exponencial
+
+Todo número complejo $z \neq 0$ puede escribirse de forma compacta como:
+
+$$z = re^{i\theta}$$
+
+donde $r = |z|$ y $\theta = \arg(z)$.
+
+## Multiplicación y División
+
+La forma exponencial simplifica notablemente los productos y cocientes:
+
+1. **Producto**:
+   $$z_1 z_2 = (r_1 e^{i\theta_1})(r_2 e^{i\theta_2}) = (r_1 r_2)e^{i(\theta_1 + \theta_2)}$$
+   *Los módulos se multiplican y los argumentos se suman.*
+
+2. **Cociente**:
+   $$\frac{z_1}{z_2} = \left(\frac{r_1}{r_2}\right)e^{i(\theta_1 - \theta_2)}$$
+   *Los módulos se dividen y los argumentos se restan.*
+
+---
+
+## Cuestionario
+
+<QuizMultipleChoice 
+  question="¿A qué es igual e^(iπ) según la fórmula de Euler?"
+  options={[
+    "-1",
+    "1",
+    "i",
+    "0"
+  ]}
+  correctIndex={0}
+  explanation="e^(iπ) = cos(π) + i sin(π) = -1 + 0 = -1. De aquí surge la célebre identidad de Euler: e^(iπ) + 1 = 0."
+/>

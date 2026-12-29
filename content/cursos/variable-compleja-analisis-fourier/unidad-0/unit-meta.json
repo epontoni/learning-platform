@@ -1,0 +1,12 @@
+{
+  "id": "unidad-0",
+  "title": "Unidad 0: Introducción",
+  "description": "Perspectiva histórica y motivación fundamental del surgimiento de los números complejos, desde la resolución de la ecuación cúbica en el Renacimiento hasta su consolidación analítica y geométrica.",
+  "topics": [
+    {
+      "id": "00-introduccion",
+      "title": "0. Introducción",
+      "duration": "30 min"
+    }
+  ]
+}

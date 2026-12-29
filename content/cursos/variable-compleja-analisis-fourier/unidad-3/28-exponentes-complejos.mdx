@@ -1,0 +1,39 @@
+# Exponentes Complejos y Potencias Generales
+
+Habiendo definido la exponencial y el logaritmo, se define la potencia general $z^c$ para $z \neq 0$ y $c \in \mathbb{C}$.
+
+## Definición
+
+$$z^c = e^{c \log z}$$
+
+Dado que $\log z$ es multivaluado, en general $z^c$ tiene múltiples valores:
+
+$$z^c = \exp[c(\ln|z| + i(\text{Arg}(z) + 2k\pi))], \quad k \in \mathbb{Z}$$
+
+## Casos Particulares
+
+- Si $c = n \in \mathbb{Z}$, $z^n$ tiene un único valor bien determinado.
+- Si $c = p/q$ es un número racional irreducible, $z^{p/q}$ tiene exactamente $q$ valores distintos.
+- Si $c$ es irracional o complejo no real, $z^c$ tiene infinitos valores distintos.
+
+## Valor Principal
+
+Se define tomando el valor principal del logaritmo:
+
+$$\text{P.V. } z^c = e^{c \text{Log}(z)}$$
+
+---
+
+## Cuestionario
+
+<QuizMultipleChoice 
+  question="¿Cuál es el valor principal de i^i?"
+  options={[
+    "e^(-π/2)",
+    "e^(π/2)",
+    "i",
+    "-1"
+  ]}
+  correctIndex={0}
+  explanation="i^i = exp(i Log(i)) = exp(i · (i π/2)) = exp(i² π/2) = exp(-π/2), que resulta ser un número real positivo."
+/>

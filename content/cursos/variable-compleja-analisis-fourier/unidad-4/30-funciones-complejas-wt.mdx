@@ -1,0 +1,31 @@
+# Funciones Complejas de Variable Real w(t)
+
+Para definir las integrales de línea en el plano complejo, primero se considera la integración de funciones que toman valores complejos pero dependen de un parámetro real $t \in [a, b]$.
+
+## Definición
+
+Sea $w(t) = u(t) + i v(t)$ con $u, v: [a, b] \to \mathbb{R}$ continuas a trozos. La **integral definida** se define componente a componente:
+
+$$\int_a^b w(t) \, dt = \int_a^b u(t) \, dt + i \int_a^b v(t) \, dt$$
+
+## Propiedades
+
+1. **Linealidad**: $\int_a^b [c_1 w_1(t) + c_2 w_2(t)] \, dt = c_1 \int_a^b w_1(t) \, dt + c_2 \int_a^b w_2(t) \, dt$
+2. **Desigualdad fundamental**:
+   $$\left| \int_a^b w(t) \, dt \right| \leq \int_a^b |w(t)| \, dt$$
+
+---
+
+## Cuestionario
+
+<QuizMultipleChoice 
+  question="Si w(t) = 2t + i 3t², ¿cuál es el valor de ∫₀¹ w(t) dt?"
+  options={[
+    "1 + i",
+    "2 + 3i",
+    "1 + 2i",
+    "i"
+  ]}
+  correctIndex={0}
+  explanation="∫₀¹ 2t dt = [t²]₀¹ = 1; ∫₀¹ 3t² dt = [t³]₀¹ = 1. Por lo tanto, el resultado es 1 + i."
+/>

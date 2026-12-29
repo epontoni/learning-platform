@@ -1,0 +1,34 @@
+# Ejemplos de Integración de Contorno
+
+La integral de la función $f(z) = (z - z_0)^m$ sobre una circunferencia orientada positivamente es un resultado canónico del que derivan las series de Laurent y el teorema de los residuos.
+
+## Integral Canónica Fundamental
+
+Sea $C$ la circunferencia $|z - z_0| = R$ recorrida una vez en sentido antihorario. Parametrizamos por:
+
+$$z(\theta) = z_0 + R e^{i\theta}, \quad 0 \leq \theta \leq 2\pi \implies dz = i R e^{i\theta} d\theta$$
+
+Calculamos para $m \in \mathbb{Z}$:
+
+$$\int_C (z - z_0)^m \, dz = \int_0^{2\pi} R^m e^{im\theta} (i R e^{i\theta}) \, d\theta = i R^{m+1} \int_0^{2\pi} e^{i(m+1)\theta} \, d\theta$$
+
+- Si $m = -1$:
+  $$\int_C \frac{1}{z - z_0} \, dz = i \int_0^{2\pi} d\theta = 2\pi i$$
+- Si $m \neq -1$:
+  $$\int_C (z - z_0)^m \, dz = 0$$
+
+---
+
+## Cuestionario
+
+<QuizMultipleChoice 
+  question="¿Cuál es el valor de ∮_C (1/(z - a)) dz a lo largo de un círculo orientado en sentido antihorario centrado en a?"
+  options={[
+    "2πi",
+    "0",
+    "π",
+    "-2πi"
+  ]}
+  correctIndex={0}
+  explanation="La parametrización directa z(t) = a + R e^(it) produce inmediatamente ∫₀²π i dt = 2πi."
+/>

@@ -1,0 +1,34 @@
+# Teorema de Laurent
+
+Cuando una función tiene una singularidad en $z_0$, no puede representarse mediante una serie de Taylor en potencias no negativas. La **serie de Laurent** resuelve esta limitación incorporando potencias enteras negativas.
+
+## Enunciado del Teorema de Laurent
+
+Sea $f$ analítica en una región anular o corona circular $R_1 < |z - z_0| < R_2$. Entonces, en cualquier punto de dicho anillo:
+
+$$f(z) = \sum_{n=-\infty}^\infty c_n (z - z_0)^n = \sum_{n=0}^\infty a_n (z - z_0)^n + \sum_{n=1}^\infty \frac{b_n}{(z - z_0)^n}$$
+
+donde los coeficientes son:
+
+$$c_n = \frac{1}{2\pi i} \oint_C \frac{f(z)}{(z - z_0)^{n+1}} \, dz, \quad n \in \mathbb{Z}$$
+
+## Partes de la Serie
+
+- **Parte analítica o regular**: $\sum_{n=0}^\infty a_n (z - z_0)^n$ (potencias no negativas).
+- **Parte principal**: $\sum_{n=1}^\infty \frac{b_n}{(z - z_0)^n}$ (potencias negativas).
+
+---
+
+## Cuestionario
+
+<QuizMultipleChoice 
+  question="¿Cómo se denomina a la suma de las potencias negativas en el desarrollo en serie de Laurent?"
+  options={[
+    "Parte principal",
+    "Parte analítica",
+    "Parte residual",
+    "Término de Maclaurin"
+  ]}
+  correctIndex={0}
+  explanation="La porción que contiene los términos de la forma b_n / (z - z₀)ⁿ para n ≥ 1 se conoce formalmente como la parte principal de la serie de Laurent."
+/>

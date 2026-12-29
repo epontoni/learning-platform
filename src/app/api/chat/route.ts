@@ -1,110 +1,100 @@
 import { NextResponse } from 'next/server';
-import { GoogleGenAI } from '@google/genai';
+import { z } from 'zod';
+import { getCurrentUser } from '@/lib/auth/session';
+import { checkRateLimit } from '@/lib/security/rate-limit';
+import { extractClientIp } from '@/lib/security/sanitize';
+import { verifySameOrigin } from '@/lib/security/csrf';
+import { runTutorInteraction } from '@/lib/ai/tutor-service';
 
-// Fallback to dummy key to prevent startup compilation crashes if env is missing
-const apiKey = process.env.GEMINI_API_KEY || '';
+const chatSchema = z.object({
+  message: z.string().trim().min(1, 'El mensaje no puede estar vacío.').max(6000),
+  context: z.string().max(30000).optional(),
+  courseSlug: z.string().max(120).optional(),
+  unitSlug: z.string().max(120).optional(),
+  lessonSlug: z.string().max(160).optional(),
+  exerciseId: z.string().max(120).nullable().optional(),
+  conversationId: z.string().max(120).nullable().optional(),
+  history: z
+    .array(
+      z.object({
+        role: z.enum(['user', 'model']),
+        parts: z.array(z.object({ text: z.string() })).optional(),
+        message: z.string().optional(),
+      })
+    )
+    .max(30)
+    .optional(),
+  mode: z
+    .enum(['socratic', 'theoretic', 'explanation', 'proof', 'practice', 'diagnostic', 'eval'])
+    .optional()
+    .default('socratic'),
+  promptObjective: z.string().max(2000).optional(),
+});
 
 export async function POST(req: Request) {
+  if (!verifySameOrigin(req)) {
+    return NextResponse.json({ error: 'Origen no permitido.' }, { status: 403 });
+  }
+
+  const user = await getCurrentUser();
+  const ip = extractClientIp(req.headers);
+  const rlKey = user ? `ai:user:${user.id}` : `ai:ip:${ip}`;
+  const rl = checkRateLimit(rlKey, user ? 40 : 12, 60 * 1000);
+  if (!rl.allowed) {
+    return NextResponse.json(
+      { error: 'Demasiadas consultas seguidas al tutor IA. Esperá un momento.' },
+      { status: 429, headers: { 'Retry-After': String(rl.retryAfterSeconds) } }
+    );
+  }
+
+  let body: unknown;
   try {
-    const body = await req.json();
-    const { message, context, history, mode, promptObjective } = body;
+    body = await req.json();
+  } catch {
+    return NextResponse.json({ error: 'JSON inválido.' }, { status: 400 });
+  }
 
-    if (!apiKey) {
-      return NextResponse.json(
-        {
-          message: JSON.stringify({
-            passed: false,
-            feedback: 'Error: La API Key de Gemini (GEMINI_API_KEY) no está configurada en el servidor. Agrega tu clave en el archivo .env.local para habilitar las funcionalidades de Inteligencia Artificial.'
-          })
-        },
-        { status: 200 } // Send as status 200 but indicating failure in evaluation JSON
-      );
-    }
+  const parsed = chatSchema.safeParse(body);
+  if (!parsed.success) {
+    return NextResponse.json({ error: 'Solicitud inválida.' }, { status: 400 });
+  }
 
-    const ai = new GoogleGenAI({ apiKey });
+  const data = parsed.data;
+  const formattedHistory = (data.history || []).map((h) => ({
+    role: h.role,
+    text: h.parts?.[0]?.text || h.message || '',
+  }));
 
-    // Format chat history for Gemini contents if available
-    let contents: any[] = [];
-    if (history && Array.isArray(history) && history.length > 0) {
-      contents = history.map((h: any) => ({
-        role: h.role === 'user' ? 'user' : 'model',
-        parts: [{ text: h.parts?.[0]?.text || h.message || '' }]
-      }));
-    }
-
-    // Add the current message
-    contents.push({
-      role: 'user',
-      parts: [{ text: message }]
-    });
-
-    let systemInstruction = '';
-    let responseMimeType = 'text/plain';
-
-    if (mode === 'socratic') {
-      systemInstruction = `Eres un tutor de matemáticas altamente calificado y riguroso. Tu objetivo es guiar al estudiante de manera socrática para que deduzca la respuesta por sí mismo.
-Reglas:
-1. NUNCA des la respuesta final o la solución directa de un problema.
-2. Haz preguntas estratégicas, lógicas y de guía basándote en el razonamiento del estudiante.
-3. Si comete un error conceptual, algebraico o lógico, señálalo de forma sutil y pregúntale cómo podría verificar su paso.
-4. Mantén un rigor matemático absoluto en todo momento. Corrige de inmediato confusiones entre enunciados abiertos e hipótesis, órdenes de cuantificadores, etc.
-5. Apóyate y haz referencia al siguiente contexto de la lección actual:
----
-${context}
----`;
-    } else if (mode === 'theoretic') {
-      systemInstruction = `Eres un asistente teórico de matemáticas. Tu función es responder dudas teóricas basándote ÚNICAMENTE en el contenido de la lección proporcionado a continuación.
-Reglas:
-1. Responde preguntas teóricas usando EXCLUSIVAMENTE la información o fórmulas explicadas en el contexto MDX.
-2. Si la respuesta a la pregunta del estudiante no se encuentra de forma explícita o implícita en el contexto, responde de manera cortés y exacta diciendo que esa consulta en específico escapa al alcance teórico del material actual y no puedes responderla.
-3. Sé sumamente conciso, riguroso, claro y formal.
-4. Aquí está el contexto MDX oficial del tema:
----
-${context}
----`;
-    } else if (mode === 'eval') {
-      responseMimeType = 'application/json';
-      systemInstruction = `Eres un evaluador matemático riguroso. Tu función es evaluar una justificación, demostración o explicación de desarrollo escrita por el estudiante para un desafío específico.
-Debes validar si el razonamiento del estudiante es completamente correcto, coherente y matemáticamente exacto según las reglas de la lógica formal.
-
-Contexto del tema:
----
-${context}
----
-
-Desafío planteado al estudiante:
-"${promptObjective}"
-
-Reglas de evaluación crítica:
-1. Sé extremadamente exigente con la lógica formal. Invalida la respuesta si el orden de los cuantificadores altera la validez lógica (por ejemplo, confundir ∃x∀y con ∀y∃x).
-2. Verifica si el estudiante comete errores comunes, como confundir una función proposicional (enunciado abierto) con una proposición formal.
-3. Debes responder estrictamente en formato JSON utilizando el siguiente esquema:
-{
-  "passed": true o false (boolean),
-  "feedback": "Explicación detallada de tu corrección matemática, destacando los aciertos y fallos lógicos específicos."
-}
-4. NO agregues introducciones, explicaciones, markdown o bloques adicionales fuera del JSON. Devuelve únicamente el objeto JSON.`;
-    } else {
-      systemInstruction = `Eres un asistente de matemáticas general. Ayuda al estudiante de manera clara.`;
-    }
-
-    const response = await ai.models.generateContent({
-      model: 'gemini-2.5-flash',
-      contents,
-      config: {
-        systemInstruction,
-        responseMimeType,
-        temperature: mode === 'eval' ? 0.1 : 0.7,
-      }
+  try {
+    const result = await runTutorInteraction({
+      userId: user?.id ?? null,
+      conversationId: data.conversationId ?? null,
+      courseSlug: data.courseSlug,
+      unitSlug: data.unitSlug,
+      lessonSlug: data.lessonSlug,
+      exerciseId: data.exerciseId ?? null,
+      mode: data.mode,
+      message: data.message,
+      history: formattedHistory,
+      fallbackContext: data.context,
+      promptObjective: data.promptObjective,
     });
 
     return NextResponse.json({
-      message: response.text || ''
+      message: result.reply,
+      conversationId: result.conversationId,
+      citations: result.citations,
+      delegationDetected: result.delegationDetected,
+      modelUsed: result.modelUsed,
+      inputTokens: result.inputTokens,
+      outputTokens: result.outputTokens,
+      pedagogicalLogId: result.pedagogicalLogId,
+      quotaExceeded: result.quotaExceeded ?? false,
     });
-  } catch (err: any) {
-    console.error('Error in API /chat:', err);
+  } catch (err) {
+    console.error('[api/chat]', err);
     return NextResponse.json(
-      { error: err.message || 'Internal Server Error' },
+      { error: 'Ocurrió un error al comunicarse con el tutor de IA.' },
       { status: 500 }
     );
   }

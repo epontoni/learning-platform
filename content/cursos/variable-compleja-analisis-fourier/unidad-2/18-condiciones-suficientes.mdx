@@ -1,0 +1,31 @@
+# Condiciones Suficientes para la Derivabilidad
+
+El cumplimiento de las ecuaciones de Cauchy-Riemann por sí solo no garantiza la existencia de la derivada compleja si las derivadas parciales no son continuas.
+
+## Teorema de Suficiencia
+
+Sea $f(z) = u(x, y) + i v(x, y)$ definida en una vecindad de $z_0 = x_0 + i y_0$. Si:
+1. Las derivadas parciales $u_x, u_y, v_x, v_y$ existen en un entorno de $(x_0, y_0)$.
+2. Dichas derivadas parciales son **continuas** en $(x_0, y_0)$.
+3. Satisfacen las ecuaciones de Cauchy-Riemann en $(x_0, y_0)$:
+   $$u_x = v_y \quad \text{y} \quad u_y = -v_x$$
+
+Entonces, la función $f$ es **derivable en $z_0$**, y su derivada es:
+
+$$f'(z_0) = u_x(x_0, y_0) + i v_x(x_0, y_0)$$
+
+---
+
+## Cuestionario
+
+<QuizMultipleChoice 
+  question="Para garantizar que f'(z₀) exista, además de cumplir las ecuaciones de Cauchy-Riemann en z₀, ¿qué condición sobre las derivadas parciales es suficiente?"
+  options={[
+    "Que las derivadas parciales sean continuas en z₀.",
+    "Que u y v sean funciones polinomiales exclusivamente.",
+    "Que la segunda derivada sea estrictamente positiva.",
+    "Que f(z₀) = 0."
+  ]}
+  correctIndex={0}
+  explanation="La continuidad de las cuatro derivadas parciales de primer orden junto con las ecuaciones de Cauchy-Riemann proporciona la condición suficiente para la existencia de f'(z₀)."
+/>

@@ -1,0 +1,35 @@
+# Propiedades Analíticas del Logaritmo
+
+Al trabajar con ramas específicas del logaritmo complejo, se deben tener precauciones con las identidades algebraicas clásicas.
+
+## Derivada de una Rama
+
+En cualquier dominio $D$ donde se defina una rama analítica de $\log z$:
+
+$$\frac{d}{dz}[\log z] = \frac{1}{z}$$
+
+## Identidades entre Conjuntos de Valores
+
+Como funciones multivaluadas:
+
+$$\log(z_1 z_2) = \log z_1 + \log z_2$$
+
+$$\log\left(\frac{z_1}{z_2}\right) = \log z_1 - \log z_2$$
+
+> Estas identidades son válidas como igualdades entre conjuntos de infinitos valores. Sin embargo, para los valores principales $\text{Log}$, la igualdad estricta puede no cumplirse si la suma de argumentos principales excede el intervalo $(-\pi, \pi]$.
+
+---
+
+## Cuestionario
+
+<QuizMultipleChoice 
+  question="¿Cuál es la derivada de la rama principal Log(z) en el dominio C \ (-∞, 0]?"
+  options={[
+    "1/z",
+    "1/(z ln 10)",
+    "z",
+    "e^z"
+  ]}
+  correctIndex={0}
+  explanation="La derivada de cualquier rama analítica del logaritmo es d/dz log(z) = 1/z."
+/>

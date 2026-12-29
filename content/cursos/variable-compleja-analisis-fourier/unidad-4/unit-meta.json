@@ -1,0 +1,77 @@
+{
+  "id": "unidad-4",
+  "title": "Unidad 4: Integrales",
+  "description": "Integración en contornos, primitivas, teorema de Cauchy-Goursat, dominios múltiplemente conexos, fórmula integral de Cauchy, teoremas de Morera y Liouville.",
+  "topics": [
+    {
+      "id": "30-funciones-complejas-wt",
+      "title": "30. Funciones complejas w(t)",
+      "duration": "18 min"
+    },
+    {
+      "id": "31-contornos",
+      "title": "31. Contornos",
+      "duration": "20 min"
+    },
+    {
+      "id": "32-integrales-de-contorno",
+      "title": "32. Integrales de contorno",
+      "duration": "22 min"
+    },
+    {
+      "id": "33-ejemplos",
+      "title": "33. Ejemplos de cálculo de integrales",
+      "duration": "20 min"
+    },
+    {
+      "id": "34-primitivas",
+      "title": "34. Primitivas",
+      "duration": "20 min"
+    },
+    {
+      "id": "35-el-teorema-de-cauchy-goursat",
+      "title": "35. El teorema de Cauchy-Goursat",
+      "duration": "22 min"
+    },
+    {
+      "id": "36-un-lema-preliminar",
+      "title": "36. Un lema preliminar",
+      "duration": "18 min"
+    },
+    {
+      "id": "37-demostracion-del-teorema-de-cauchy-goursat",
+      "title": "37. Demostración del teorema de Cauchy-Goursat",
+      "duration": "25 min"
+    },
+    {
+      "id": "38-dominios-simplemente-y-multiplemente-conexos",
+      "title": "38. Dominios simplemente conexos y múltiplemente conexos",
+      "duration": "22 min"
+    },
+    {
+      "id": "39-la-formula-integral-de-cauchy",
+      "title": "39. La fórmula integral de Cauchy",
+      "duration": "25 min"
+    },
+    {
+      "id": "40-derivadas-de-las-funciones-analiticas",
+      "title": "40. Derivadas de las funciones analíticas",
+      "duration": "25 min"
+    },
+    {
+      "id": "41-el-teorema-de-morera",
+      "title": "41. El teorema de Morera",
+      "duration": "18 min"
+    },
+    {
+      "id": "42-modulos-maximos-de-funciones",
+      "title": "42. Módulos máximos de funciones",
+      "duration": "20 min"
+    },
+    {
+      "id": "43-el-teorema-de-liouville-y-fundamental-del-algebra",
+      "title": "43. El teorema de Liouville y el teorema fundamental del álgebra",
+      "duration": "22 min"
+    }
+  ]
+}

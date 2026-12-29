@@ -1,51 +1,63 @@
 'use client';
 
-import React, { useEffect, useState, useId } from 'react';
+import * as React from 'react';
+import { useTheme } from 'next-themes';
 import mermaid from 'mermaid';
-
-// Inicializamos Mermaid globalmente fuera del ciclo de vida de React
-mermaid.initialize({
-  startOnLoad: false,
-  theme: 'default', // Cambia a 'dark' si tu web utiliza tema oscuro
-});
 
 interface MermaidProps {
   chart: string;
 }
 
-const Mermaid: React.FC<MermaidProps> = ({ chart }) => {
-  const [svgContent, setSvgContent] = useState<string>('');
-  const id = useId(); // ID estable garantizado
+export default function Mermaid({ chart }: MermaidProps) {
+  const { resolvedTheme } = useTheme();
+  const [svgContent, setSvgContent] = React.useState<string>('');
+  const [hasError, setHasError] = React.useState(false);
+  const id = React.useId();
 
-  useEffect(() => {
-    // Si el string llega vacío, detenemos la ejecución
+  React.useEffect(() => {
     if (!chart) return;
+    let cancelled = false;
+
+    mermaid.initialize({
+      startOnLoad: false,
+      securityLevel: 'strict',
+      theme: resolvedTheme === 'dark' ? 'dark' : 'default',
+    });
 
     const renderChart = async () => {
       try {
-        // Limpiamos el ID para que sea válido en el DOM
-        const cleanId = `mermaid-${id.replace(/:/g, '')}`;
-
-        // Renderizamos
+        const cleanId = `mermaid-${id.replace(/:/g, '')}-${Date.now()}`;
         const { svg } = await mermaid.render(cleanId, chart.trim());
-        setSvgContent(svg);
-      } catch (error) {
-        console.error('Error al compilar el gráfico:', error);
-        setSvgContent(
-          `<div class="text-red-600 bg-red-50 p-4 rounded border border-red-200 text-sm font-mono">
-            Error de sintaxis en el diagrama Mermaid. Verifica la consola.
-          </div>`
-        );
+        if (!cancelled) {
+          setHasError(false);
+          setSvgContent(svg);
+        }
+      } catch (err) {
+        console.error('Error al compilar diagrama Mermaid:', err);
+        if (!cancelled) {
+          setHasError(true);
+        }
       }
     };
 
-    renderChart();
-  }, [chart, id]);
+    void renderChart();
+    return () => {
+      cancelled = true;
+    };
+  }, [chart, id, resolvedTheme]);
+
+  if (hasError) {
+    return (
+      <div className="my-6 p-4 rounded-xl border border-rose-500/30 bg-rose-500/10 text-rose-700 dark:text-rose-300 text-xs font-mono">
+        Error de sintaxis en el diagrama Mermaid.
+      </div>
+    );
+  }
 
   if (!svgContent) {
     return (
-      <div className="flex justify-center my-6 text-slate-500 min-h-[100px] items-center">
-        Cargando gráfico...
+      <div className="flex justify-center my-6 text-[var(--text-muted)] text-xs min-h-[100px] items-center">
+        Cargando diagrama...
       </div>
     );
   }
@@ -56,6 +68,4 @@ const Mermaid: React.FC<MermaidProps> = ({ chart }) => {
       dangerouslySetInnerHTML={{ __html: svgContent }}
     />
   );
-};
-
-export default Mermaid;
+}

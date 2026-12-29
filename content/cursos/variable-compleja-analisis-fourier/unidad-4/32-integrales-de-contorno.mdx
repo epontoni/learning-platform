@@ -1,0 +1,37 @@
+# Integrales de Contorno
+
+Sea $C$ un contorno parametrizado por $z(t)$ ($a \leq t \leq b$) y sea $f(z)$ continua sobre $C$.
+
+## Definición
+
+La **integral de contorno** de $f$ sobre $C$ se define mediante la integral ordinaria de Riemann:
+
+$$\int_C f(z) \, dz = \int_a^b f(z(t)) z'(t) \, dt$$
+
+## Descomposición Real
+
+Escribiendo $f(z) = u + iv$ y $dz = dx + i\,dy$:
+
+$$\int_C f(z) \, dz = \int_C (u \, dx - v \, dy) + i \int_C (v \, dx + u \, dy)$$
+
+## Cota Superior ML (Teorema de Acotación)
+
+Si $f$ está acotada sobre $C$ tal que $|f(z)| \leq M$ para todo $z \in C$, y $L$ es la longitud del contorno $C$, entonces:
+
+$$\left| \int_C f(z) \, dz \right| \leq M \cdot L$$
+
+---
+
+## Cuestionario
+
+<QuizMultipleChoice 
+  question="Si |f(z)| ≤ 5 sobre una circunferencia C de radio 2, ¿cuál es la cota superior dada por el teorema ML para |∫_C f(z) dz|?"
+  options={[
+    "20π",
+    "10π",
+    "10",
+    "4π"
+  ]}
+  correctIndex={0}
+  explanation="La longitud de la circunferencia es L = 2πr = 2π(2) = 4π. Con M = 5, el lema ML asegura |∫ f dz| ≤ M · L = 5 · 4π = 20π."
+/>

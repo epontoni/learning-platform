@@ -1,0 +1,32 @@
+# Arcos y Contornos en el Plano Complejo
+
+Un **arco** o curva en $\mathbb{C}$ es el conjunto de puntos descritos por una función continua de variable real $z(t) = x(t) + i y(t)$, con $a \leq t \leq b$.
+
+## Clasificación de Curvas
+
+- **Arco simple (curva de Jordan)**: No se autointersecta excepto posiblemente en los extremos; es decir, $z(t_1) \neq z(t_2)$ para $t_1 \neq t_2$, salvo posiblemente $z(a) = z(b)$.
+- **Arco cerrado**: El punto final coincide con el punto inicial: $z(a) = z(b)$.
+- **Arco suave**: Si $z'(t)$ existe, es continua y $z'(t) \neq 0$ en todo $(a, b)$.
+- **Contorno**: Una cadena conexa formada por un número finito de arcos suaves concatenados extremo con extremo.
+
+## Longitud de un Contorno
+
+La longitud $L$ de un contorno suave $C$ parametrizado por $z(t)$ con $t \in [a, b]$ es:
+
+$$L = \int_a^b |z'(t)| \, dt$$
+
+---
+
+## Cuestionario
+
+<QuizMultipleChoice 
+  question="¿Qué es un contorno en el plano complejo?"
+  options={[
+    "Una curva formada por un número finito de arcos suaves concatenados.",
+    "Cualquier subconjunto acotado de C.",
+    "Una circunferencia de radio unitario obligatoriamente.",
+    "Una línea recta infinita."
+  ]}
+  correctIndex={0}
+  explanation="Por definición, un contorno es una curva continua a trozos compuesta por una sucesión finita de arcos diferenciables suaves."
+/>

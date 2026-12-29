@@ -1,0 +1,35 @@
+# Funciones Hiperbólicas Complejas
+
+Las funciones seno y coseno hiperbólicos en el plano complejo se definen de manera análoga al caso real:
+
+$$\sinh z = \frac{e^z - e^{-z}}{2}$$
+
+$$\cosh z = \frac{e^z + e^{-z}}{2}$$
+
+## Relación con las Funciones Trigonométricas
+
+Existe un puente directo entre funciones hiperbólicas y trigonométricas al evaluar sobre variables imaginarias puras:
+
+$$\sinh(iz) = i\sin z, \quad \cosh(iz) = \cos z$$
+
+$$\sin(iz) = i\sinh z, \quad \cos(iz) = \cosh z$$
+
+## Derivadas
+
+$$\frac{d}{dz} \sinh z = \cosh z, \quad \frac{d}{dz} \cosh z = \sinh z$$
+
+---
+
+## Cuestionario
+
+<QuizMultipleChoice 
+  question="¿A qué es igual cos(iz) en términos de funciones hiperbólicas?"
+  options={[
+    "cosh(z)",
+    "i sinh(z)",
+    "-cosh(z)",
+    "sinh(iz)"
+  ]}
+  correctIndex={0}
+  explanation="cos(iz) = (e^(i(iz)) + e^(-i(iz))) / 2 = (e^(-z) + e^z) / 2 = cosh(z)."
+/>

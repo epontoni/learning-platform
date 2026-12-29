@@ -1,0 +1,34 @@
+# Convergencia de Sucesiones y Series Complejas
+
+El estudio de las series en el plano complejo se fundamenta en la convergencia de sucesiones de sumas parciales.
+
+## Sucesiones
+
+Una sucesión de números complejos $\{z_n\}_{n=1}^\infty$, con $z_n = x_n + i y_n$, converge a $z = x + iy$ si y solo si:
+
+$$\lim_{n \to \infty} x_n = x \quad \text{y} \quad \lim_{n \to \infty} y_n = y$$
+
+## Series Infinitas
+
+Dada una serie $\sum_{n=1}^\infty z_n$, definimos su sucesión de sumas parciales como $S_N = \sum_{n=1}^N z_n$. Decimos que la serie converge a la suma $S$ si $\lim_{N \to \infty} S_N = S$.
+
+### Condición Necesaria de Convergencia
+Si $\sum_{n=1}^\infty z_n$ converge, entonces:
+
+$$\lim_{n \to \infty} z_n = 0$$
+
+---
+
+## Cuestionario
+
+<QuizMultipleChoice 
+  question="Si la serie compleja ∑ z_n converge, ¿cuál es el valor del límite lim_{n → ∞} z_n?"
+  options={[
+    "0",
+    "1",
+    "2πi",
+    "No se puede determinar"
+  ]}
+  correctIndex={0}
+  explanation="Es condición necesaria para la convergencia de cualquier serie que el término general tienda a cero."
+/>

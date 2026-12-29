@@ -1,0 +1,43 @@
+# Definición de Números Complejos
+
+Los **números complejos** pueden definirse formalmente como pares ordenados $(x, y)$ de números reales dotados de operaciones de adición y multiplicación específicas. De forma estándar, se expresan en términos de la unidad imaginaria $i$:
+
+$$z = x + iy$$
+
+donde $x, y \in \mathbb{R}$ e $i$ satisface la propiedad fundamental:
+
+$$i^2 = -1$$
+
+## Componentes de un Número Complejo
+
+Para cualquier número complejo $z = x + iy$:
+- **Parte real**: Se denota por $\text{Re}(z) = x$.
+- **Parte imaginaria**: Se denota por $\text{Im}(z) = y$.
+
+Dos números complejos $z_1 = x_1 + iy_1$ y $z_2 = x_2 + iy_2$ son iguales si y solo si sus partes reales e imaginarias coinciden respectivamente:
+
+$$z_1 = z_2 \iff x_1 = x_2 \quad \text{y} \quad y_1 = y_2$$
+
+---
+
+## Cuestionario Conceptual
+
+<QuizMultipleChoice 
+  question="¿Cuándo se dice que dos números complejos z₁ = x₁ + iy₁ y z₂ = x₂ + iy₂ son iguales?"
+  options={[
+    "Cuando sus partes reales coinciden y sus partes imaginarias coinciden por separado (x₁ = x₂ y y₁ = y₂).",
+    "Cuando la suma de sus partes reales es igual a la suma de sus partes imaginarias.",
+    "Cuando sus módulos al cuadrado son iguales sin importar sus componentes individuales.",
+    "Cuando ambos números son números reales puros."
+  ]}
+  correctIndex={0}
+  explanation="La igualdad en el cuerpo de los números complejos exige simultáneamente la igualdad de las partes reales y de las partes imaginarias."
+/>
+
+---
+
+## Ejercicio de Reflexión
+
+<SemanticEval 
+  prompt="Explica por qué el conjunto de los números complejos C no admite una relación de orden compatible con las operaciones de cuerpo como la que existe en los números reales R."
+/>
