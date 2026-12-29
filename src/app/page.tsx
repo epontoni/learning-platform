@@ -1,10 +1,16 @@
 import { MathCanvas } from '@/components/MathCanvas';
 import { getCatalogCourses } from '@/lib/content/service';
-import { Sparkles, Library, GraduationCap, ArrowRight, Compass } from 'lucide-react';
+import { getCurrentUser } from '@/lib/auth/session';
+import { isDatabaseConfigured } from '@/lib/db/prisma';
+import { getUserActiveSubscriptionSummary } from '@/lib/payments/access';
+import { Sparkles, Library, GraduationCap, ArrowRight, Compass, Crown } from 'lucide-react';
 import Link from 'next/link';
 
 export default async function Home() {
-  const courses = await getCatalogCourses();
+  const [courses, user] = await Promise.all([getCatalogCourses(), getCurrentUser()]);
+  const activeSub =
+    user && isDatabaseConfigured() ? await getUserActiveSubscriptionSummary(user.id) : null;
+  const isSubscriber = Boolean(activeSub);
   const latestCourses = courses.filter((c) => c.active).slice(0, 3);
 
   return (
@@ -85,17 +91,46 @@ export default async function Home() {
                   {course.description}
                 </p>
               </div>
-              <div className="flex items-center justify-between border-t border-[var(--glass-border)] pt-4 mt-auto">
-                <span className="text-[10px] font-bold text-[var(--text-muted)]">
-                  {course.difficulty === 'Principiante'
-                    ? '∽ Iniciante'
-                    : course.difficulty === 'Intermedio'
-                      ? '∽ Intermedio'
-                      : '↗ Avanzado'}
-                </span>
+              <div className="flex items-center justify-between gap-2 border-t border-[var(--glass-border)] pt-4 mt-auto">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="text-[10px] font-bold text-[var(--text-muted)]">
+                    {course.difficulty === 'Principiante'
+                      ? '∽ Iniciante'
+                      : course.difficulty === 'Intermedio'
+                        ? '∽ Intermedio'
+                        : '↗ Avanzado'}
+                  </span>
+                  {course.accessMode === 'SUBSCRIPTION' ||
+                  course.accessMode === 'FREE_OR_SUBSCRIPTION' ? (
+                    <span
+                      className={`inline-flex items-center gap-1 text-[10px] font-extrabold px-2 py-0.5 rounded-full ${
+                        isSubscriber
+                          ? 'bg-amber-500/20 text-amber-800 dark:text-amber-200 border border-amber-500/35'
+                          : 'bg-amber-500/10 text-amber-700 dark:text-amber-300'
+                      }`}
+                    >
+                      <Crown className="h-2.5 w-2.5" />
+                      {isSubscriber ? 'Incluido en tu plan' : 'Suscripción'}
+                    </span>
+                  ) : course.accessMode === 'ONE_TIME' ? (
+                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[var(--border)] text-[var(--accent)]">
+                      {course.priceCents > 0
+                        ? new Intl.NumberFormat('es-AR', {
+                            style: 'currency',
+                            currency: course.currency || 'ARS',
+                            maximumFractionDigits: 0,
+                          }).format(course.priceCents / 100)
+                        : 'Pago único'}
+                    </span>
+                  ) : (
+                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">
+                      Gratuito
+                    </span>
+                  )}
+                </div>
                 <Link
                   href={`/cursos/${course.slug}`}
-                  className="inline-flex items-center justify-center px-3 py-1.5 bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white text-xs font-bold rounded-lg transition-all"
+                  className="inline-flex items-center justify-center px-3 py-1.5 bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white text-xs font-bold rounded-lg transition-all shrink-0"
                 >
                   Ver contenido
                 </Link>

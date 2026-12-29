@@ -15,12 +15,18 @@ import {
   ShieldCheck,
   LogOut,
   User as UserIcon,
+  Crown,
 } from 'lucide-react';
 
 interface NavUser {
   firstName: string;
   email: string;
   role: 'ADMIN' | 'TEACHER' | 'STUDENT';
+  subscription?: {
+    planName: string;
+    billingInterval: 'MONTHLY' | 'ANNUAL';
+    isCancelledGrace: boolean;
+  } | null;
 }
 
 export function HeaderNav({ user }: { user?: NavUser | null }) {
@@ -51,6 +57,7 @@ export function HeaderNav({ user }: { user?: NavUser | null }) {
   ];
 
   const isStaff = user && (user.role === 'ADMIN' || user.role === 'TEACHER');
+  const isSubscriber = Boolean(user?.subscription);
 
   const handleLogout = async () => {
     await fetch('/api/auth/logout', { method: 'POST' });
@@ -67,13 +74,16 @@ export function HeaderNav({ user }: { user?: NavUser | null }) {
           <Link
             key={item.href}
             href={item.href}
-            className={`pb-5 pt-5 transition-colors font-semibold text-sm whitespace-nowrap ${
+            className={`pb-5 pt-5 transition-colors font-semibold text-sm whitespace-nowrap inline-flex items-center gap-1 ${
               item.match
                 ? 'text-[var(--accent)] border-b-2 border-[var(--accent)]'
                 : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
             }`}
           >
-            {item.label}
+            {item.href === '/planes' && isSubscriber && (
+              <Crown className="h-3.5 w-3.5 text-amber-500 shrink-0" />
+            )}
+            {item.href === '/planes' && isSubscriber ? 'Mi plan' : item.label}
           </Link>
         ))}
         {isStaff && (
@@ -118,7 +128,10 @@ export function HeaderNav({ user }: { user?: NavUser | null }) {
                 }`}
               >
                 <Icon className="h-5 w-5 mr-3 shrink-0" />
-                {item.label}
+                <span>{item.href === '/planes' && isSubscriber ? 'Mi plan' : item.label}</span>
+                {item.href === '/planes' && isSubscriber && (
+                  <Crown className="h-4 w-4 ml-2 text-amber-500 shrink-0" />
+                )}
               </Link>
             );
           })}
@@ -138,10 +151,27 @@ export function HeaderNav({ user }: { user?: NavUser | null }) {
                 <Link
                   href="/perfil"
                   onClick={() => setIsOpen(false)}
-                  className="flex items-center px-4 py-2.5 rounded-xl text-sm font-semibold text-[var(--text-primary)] bg-[var(--bg-secondary)]"
+                  className={`flex items-center justify-between gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold ${
+                    isSubscriber
+                      ? 'border border-amber-500/40 bg-amber-500/10 text-amber-900 dark:text-amber-200'
+                      : 'text-[var(--text-primary)] bg-[var(--bg-secondary)]'
+                  }`}
                 >
-                  <UserIcon className="h-4 w-4 mr-2" />
-                  {user.firstName} ({user.email})
+                  <span className="flex items-center min-w-0 truncate">
+                    {isSubscriber ? (
+                      <Crown className="h-4 w-4 mr-2 text-amber-500 shrink-0" />
+                    ) : (
+                      <UserIcon className="h-4 w-4 mr-2 shrink-0" />
+                    )}
+                    <span className="truncate">
+                      {user.firstName} ({user.email})
+                    </span>
+                  </span>
+                  {isSubscriber && (
+                    <span className="shrink-0 text-[9px] font-extrabold uppercase px-1.5 py-0.5 rounded-full bg-gradient-to-r from-amber-500 to-amber-600 text-white">
+                      PRO
+                    </span>
+                  )}
                 </Link>
                 <button
                   type="button"

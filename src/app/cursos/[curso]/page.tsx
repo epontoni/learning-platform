@@ -4,7 +4,7 @@ import { getCourseDetail } from '@/lib/content/service';
 import { getCurrentUser } from '@/lib/auth/session';
 import { checkCourseAccess } from '@/lib/auth/permissions';
 import { CourseCheckoutButton } from '@/components/CourseCheckoutButton';
-import { BookOpen, Clock, Award, CheckCircle2, ChevronRight, Lock, Unlock } from 'lucide-react';
+import { BookOpen, Clock, Award, CheckCircle2, ChevronRight, Lock, Unlock, Crown } from 'lucide-react';
 
 export default async function CourseOverviewPage({
   params,
@@ -23,6 +23,39 @@ export default async function CourseOverviewPage({
     access.allowed &&
     (access.reason === 'ENROLLED' || access.reason === 'SUBSCRIPTION' || access.reason === 'STAFF');
 
+  const accessModeLabel =
+    detail.accessMode === 'FREE'
+      ? 'Acceso gratuito'
+      : detail.accessMode === 'SUBSCRIPTION'
+        ? 'Exclusivo por suscripción'
+        : detail.accessMode === 'ONE_TIME'
+          ? 'Pago único'
+          : 'Suscripción o pago único';
+
+  const priceLabel =
+    detail.accessMode === 'FREE'
+      ? 'Gratuito'
+      : detail.accessMode === 'SUBSCRIPTION'
+        ? detail.priceCents > 0
+          ? new Intl.NumberFormat('es-AR', {
+              style: 'currency',
+              currency: detail.currency || 'ARS',
+            }).format(detail.priceCents / 100)
+          : 'Solo por suscripción'
+        : detail.accessMode === 'FREE_OR_SUBSCRIPTION'
+          ? detail.priceCents > 0
+            ? new Intl.NumberFormat('es-AR', {
+                style: 'currency',
+                currency: detail.currency || 'ARS',
+              }).format(detail.priceCents / 100)
+            : 'Incluido con suscripción'
+          : detail.priceCents > 0
+            ? new Intl.NumberFormat('es-AR', {
+                style: 'currency',
+                currency: detail.currency || 'ARS',
+              }).format(detail.priceCents / 100)
+            : 'Precio por definir';
+
   return (
     <div className="max-w-5xl mx-auto px-6 py-10 space-y-10">
       <div className="bg-[var(--bg-secondary)] border border-[var(--glass-border)] rounded-3xl p-8 grid grid-cols-1 lg:grid-cols-3 gap-8 items-start shadow-sm">
@@ -37,7 +70,7 @@ export default async function CourseOverviewPage({
             <span>•</span>
             <span>{detail.difficulty}</span>
             <span>•</span>
-            <span>{detail.accessMode === 'FREE' ? 'Acceso gratuito' : 'Modalidad comercial'}</span>
+            <span>{accessModeLabel}</span>
           </div>
           <h1 className="text-3xl font-extrabold text-[var(--text-primary)] tracking-tight">
             {detail.title}
@@ -63,17 +96,34 @@ export default async function CourseOverviewPage({
           </div>
         </div>
 
-        <div className="bg-[var(--bg-primary)] border border-[var(--glass-border)] rounded-2xl p-5 space-y-4">
+        <div
+          className={`rounded-2xl p-5 space-y-4 border ${
+            access.reason === 'SUBSCRIPTION'
+              ? 'bg-amber-500/10 border-amber-500/40'
+              : 'bg-[var(--bg-primary)] border-[var(--glass-border)]'
+          }`}
+        >
           <div>
             <div className="text-xs font-bold text-[var(--text-muted)] uppercase">Acceso</div>
-            <div className="text-2xl font-extrabold text-[var(--text-primary)] mt-1">
-              {detail.accessMode === 'FREE' || detail.priceCents <= 0
-                ? 'Gratuito'
-                : new Intl.NumberFormat('es-AR', {
-                    style: 'currency',
-                    currency: detail.currency || 'ARS',
-                  }).format(detail.priceCents / 100)}
-            </div>
+            {access.reason === 'SUBSCRIPTION' ? (
+              <div className="mt-1.5 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-500/20 text-amber-800 dark:text-amber-200 text-xs font-extrabold">
+                <Crown className="h-3.5 w-3.5" />
+                <span>Incluido en tu suscripción</span>
+              </div>
+            ) : (
+              <>
+                <div className="text-2xl font-extrabold text-[var(--text-primary)] mt-1">
+                  {priceLabel}
+                </div>
+                {detail.priceCents > 0 &&
+                  (detail.accessMode === 'SUBSCRIPTION' ||
+                    detail.accessMode === 'FREE_OR_SUBSCRIPTION') && (
+                    <div className="text-[11px] font-semibold text-[var(--accent)] mt-0.5">
+                      o incluido en tu suscripción
+                    </div>
+                  )}
+              </>
+            )}
           </div>
           <CourseCheckoutButton
             courseSlug={detail.slug}
@@ -82,9 +132,11 @@ export default async function CourseOverviewPage({
             currency={detail.currency}
             isAuthenticated={Boolean(user)}
             alreadyEnrolled={alreadyEnrolled}
+            accessReason={access.reason}
             entryPoint={detail.entryPoint}
           />
-          {detail.accessMode === 'SUBSCRIPTION' || detail.accessMode === 'FREE_OR_SUBSCRIPTION' ? (
+          {access.reason !== 'SUBSCRIPTION' &&
+          (detail.accessMode === 'SUBSCRIPTION' || detail.accessMode === 'FREE_OR_SUBSCRIPTION') ? (
             <Link
               href="/planes"
               className="block text-center text-xs font-bold text-[var(--accent)] hover:underline"

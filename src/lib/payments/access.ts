@@ -26,6 +26,66 @@ export function getEffectiveSubscriptionWhere(
   };
 }
 
+export interface ActiveSubscriptionSummary {
+  id: string;
+  planSlug: string;
+  planName: string;
+  billingInterval: 'MONTHLY' | 'ANNUAL';
+  dailyAiTokenLimit: number;
+  status: string;
+  currentPeriodEnd: string | null;
+  remainingDays: number;
+  isCancelledGrace: boolean;
+}
+
+/**
+ * Returns the user's currently effective subscription (AUTHORIZED or CANCELLED
+ * inside its already-paid grace period), or null if none is active.
+ */
+export async function getUserActiveSubscriptionSummary(
+  userId: string
+): Promise<ActiveSubscriptionSummary | null> {
+  try {
+    const now = new Date();
+    const sub = await prisma.subscription.findFirst({
+      where: getEffectiveSubscriptionWhere(userId, now),
+      orderBy: [{ status: 'asc' }, { currentPeriodEnd: 'desc' }],
+      include: {
+        plan: {
+          select: {
+            slug: true,
+            name: true,
+            billingInterval: true,
+            dailyAiTokenLimit: true,
+          },
+        },
+      },
+    });
+    if (!sub) return null;
+
+    const endMs = sub.currentPeriodEnd ? sub.currentPeriodEnd.getTime() : null;
+    const remainingDays =
+      endMs && endMs > now.getTime()
+        ? Math.max(1, Math.ceil((endMs - now.getTime()) / (24 * 60 * 60 * 1000)))
+        : 0;
+
+    return {
+      id: sub.id,
+      planSlug: sub.plan.slug,
+      planName: sub.plan.name,
+      billingInterval: sub.plan.billingInterval,
+      dailyAiTokenLimit: sub.plan.dailyAiTokenLimit,
+      status: sub.status,
+      currentPeriodEnd: sub.currentPeriodEnd?.toISOString() ?? null,
+      remainingDays,
+      isCancelledGrace: sub.status === 'CANCELLED',
+    };
+  } catch (err) {
+    console.warn('[payments/access] getUserActiveSubscriptionSummary fallback:', err);
+    return null;
+  }
+}
+
 /**
  * Grants course enrollment atomically ONLY after a payment has been verified
  * server-side via Mercado Pago API (never from redirect query parameters).

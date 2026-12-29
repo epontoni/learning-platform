@@ -5,6 +5,8 @@ import { ThemeToggle } from '@/components/ThemeToggle';
 import { HeaderNav } from '@/components/HeaderNav';
 import { UserMenuClient } from '@/components/UserMenuClient';
 import { getCurrentUser } from '@/lib/auth/session';
+import { isDatabaseConfigured } from '@/lib/db/prisma';
+import { getUserActiveSubscriptionSummary } from '@/lib/payments/access';
 import Link from 'next/link';
 import { Heart } from 'lucide-react';
 
@@ -20,8 +22,24 @@ export default async function RootLayout({
   children: React.ReactNode;
 }>) {
   const user = await getCurrentUser();
+  const activeSub =
+    user && isDatabaseConfigured()
+      ? await getUserActiveSubscriptionSummary(user.id)
+      : null;
+  const navSub = activeSub
+    ? {
+        planName: activeSub.planName,
+        billingInterval: activeSub.billingInterval,
+        isCancelledGrace: activeSub.isCancelledGrace,
+      }
+    : null;
   const navUser = user
-    ? { firstName: user.firstName, email: user.email, role: user.role }
+    ? {
+        firstName: user.firstName,
+        email: user.email,
+        role: user.role,
+        subscription: navSub,
+      }
     : null;
 
   return (

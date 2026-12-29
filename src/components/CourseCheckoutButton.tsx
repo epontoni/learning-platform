@@ -2,7 +2,7 @@
 
 import * as React from 'react';
 import { useRouter } from 'next/navigation';
-import { Loader2, ShoppingCart, Tag, CheckCircle2, AlertCircle } from 'lucide-react';
+import { Loader2, ShoppingCart, Tag, CheckCircle2, AlertCircle, Crown } from 'lucide-react';
 
 interface CourseCheckoutButtonProps {
   courseSlug: string;
@@ -11,6 +11,7 @@ interface CourseCheckoutButtonProps {
   currency: string;
   isAuthenticated: boolean;
   alreadyEnrolled: boolean;
+  accessReason?: string;
   entryPoint?: string;
 }
 
@@ -21,6 +22,7 @@ export function CourseCheckoutButton({
   currency,
   isAuthenticated,
   alreadyEnrolled,
+  accessReason,
   entryPoint,
 }: CourseCheckoutButtonProps) {
   const router = useRouter();
@@ -33,7 +35,10 @@ export function CourseCheckoutButton({
   const [validatingCoupon, setValidatingCoupon] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
 
-  const isFree = accessMode === 'FREE' || priceCents <= 0;
+  const isFree = accessMode === 'FREE';
+  const isSubscriptionOnly =
+    (accessMode === 'SUBSCRIPTION' || accessMode === 'FREE_OR_SUBSCRIPTION') && priceCents <= 0;
+  const isUnpricedOneTime = accessMode === 'ONE_TIME' && priceCents <= 0;
   const displayAmount = couponInfo ? couponInfo.finalAmountCents : priceCents;
   const formatPrice = (cents: number) =>
     new Intl.NumberFormat('es-AR', { style: 'currency', currency: currency || 'ARS' }).format(
@@ -67,6 +72,15 @@ export function CourseCheckoutButton({
   const handleStart = async () => {
     if (alreadyEnrolled && entryPoint) {
       router.push(entryPoint);
+      return;
+    }
+
+    if (!alreadyEnrolled && isSubscriptionOnly) {
+      router.push('/planes');
+      return;
+    }
+
+    if (isUnpricedOneTime) {
       return;
     }
 
@@ -114,7 +128,7 @@ export function CourseCheckoutButton({
 
   return (
     <div className="space-y-3">
-      {!isFree && !alreadyEnrolled && (
+      {!isFree && !isSubscriptionOnly && !isUnpricedOneTime && !alreadyEnrolled && (
         <div className="flex gap-2">
           <div className="relative flex-1">
             <Tag className="h-3.5 w-3.5 text-[var(--text-muted)] absolute left-3 top-3" />
@@ -154,20 +168,31 @@ export function CourseCheckoutButton({
       <button
         type="button"
         onClick={handleStart}
-        disabled={loading}
-        className="w-full py-3 px-5 rounded-xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white text-sm font-extrabold flex items-center justify-center gap-2 transition-all disabled:opacity-60"
+        disabled={loading || (!alreadyEnrolled && isUnpricedOneTime)}
+        className={`w-full py-3 px-5 rounded-xl text-sm font-extrabold flex items-center justify-center gap-2 transition-all disabled:opacity-60 ${
+          (alreadyEnrolled && accessReason === 'SUBSCRIPTION') || (!alreadyEnrolled && isSubscriptionOnly)
+            ? 'bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-white'
+            : 'bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white'
+        }`}
       >
         {loading ? (
           <Loader2 className="h-4 w-4 animate-spin" />
-        ) : !isFree && !alreadyEnrolled ? (
+        ) : (alreadyEnrolled && accessReason === 'SUBSCRIPTION') ||
+          (!alreadyEnrolled && isSubscriptionOnly) ? (
+          <Crown className="h-4 w-4" />
+        ) : !isFree && !isUnpricedOneTime && !alreadyEnrolled ? (
           <ShoppingCart className="h-4 w-4" />
         ) : null}
         <span>
           {alreadyEnrolled
             ? 'Continuar cursando'
-            : isFree
-              ? 'Ingresar al curso (Gratuito)'
-              : `Comprar con Mercado Pago — ${formatPrice(displayAmount)}`}
+            : isSubscriptionOnly
+              ? 'Suscribirme para acceder'
+              : isUnpricedOneTime
+                ? 'Próximamente disponible'
+                : isFree
+                  ? 'Ingresar al curso (Gratuito)'
+                  : `Comprar con Mercado Pago — ${formatPrice(displayAmount)}`}
         </span>
       </button>
     </div>

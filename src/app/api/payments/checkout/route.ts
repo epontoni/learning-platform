@@ -60,8 +60,8 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'Curso no disponible.' }, { status: 404 });
     }
 
-    // Free course enrollment
-    if (course.accessMode === 'FREE' || course.priceCents <= 0) {
+    // Free course enrollment (ONLY when accessMode is explicitly FREE)
+    if (course.accessMode === 'FREE') {
       await prisma.enrollment.upsert({
         where: { userId_courseId: { userId: user.id, courseId: course.id } },
         update: { status: 'ACTIVE', accessType: 'FREE', expiresAt: null },
@@ -73,6 +73,14 @@ export async function POST(req: Request) {
         freeEnrolled: true,
         redirectUrl: `/cursos/${course.slug}`,
       });
+    }
+
+    if (course.priceCents <= 0) {
+      const msg =
+        course.accessMode === 'SUBSCRIPTION' || course.accessMode === 'FREE_OR_SUBSCRIPTION'
+          ? 'Este curso requiere una suscripción activa. Elegí un plan en /planes.'
+          : 'Este curso aún no tiene un precio configurado.';
+      return NextResponse.json({ error: msg }, { status: 400 });
     }
 
     let finalAmountCents = course.priceCents;

@@ -268,6 +268,21 @@ describe('API Route Security & Proxy Integration Tests', () => {
     });
     expect(previewAccess).toEqual({ allowed: true, reason: 'FREE_PREVIEW' });
 
+    const { prisma } = await import('@/lib/db/prisma');
+    process.env.DATABASE_URL = 'postgresql://postgres:postgres@localhost:5432/emanuelp';
+    const findUniqueSpy = vi.spyOn(prisma.course, 'findUnique').mockResolvedValueOnce({
+      id: 'c-geom',
+      accessMode: 'SUBSCRIPTION',
+      status: 'PUBLISHED',
+    } as never);
+    try {
+      const subLockedAccess = await checkCourseAccess(null, 'geometria-diferencial');
+      expect(subLockedAccess).toEqual({ allowed: false, reason: 'AUTH_REQUIRED' });
+    } finally {
+      findUniqueSpy.mockRestore();
+      delete process.env.DATABASE_URL;
+    }
+
     const statusRes = await paymentStatusGet(
       new Request('http://localhost:3000/api/payments/status?ref=test')
     );

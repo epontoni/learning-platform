@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation';
 import { getCurrentUser } from '@/lib/auth/session';
 import { prisma, isDatabaseConfigured } from '@/lib/db/prisma';
 import { getCatalogCourses } from '@/lib/content/service';
+import { getUserActiveSubscriptionSummary } from '@/lib/payments/access';
 import { generateLearningRecommendations } from '@/lib/learning/competencies';
 import {
   BookOpen,
@@ -13,6 +14,7 @@ import {
   CheckCircle2,
   AlertTriangle,
   Settings,
+  Crown,
 } from 'lucide-react';
 
 export default async function DashboardPage() {
@@ -22,6 +24,9 @@ export default async function DashboardPage() {
   }
 
   const catalog = await getCatalogCourses();
+  const activeSubscription = isDatabaseConfigured()
+    ? await getUserActiveSubscriptionSummary(user.id)
+    : null;
 
   let enrollments: Array<{
     courseSlug: string;
@@ -194,6 +199,44 @@ export default async function DashboardPage() {
           </Link>
         </div>
       </div>
+
+      {/* Subscriber Banner */}
+      {activeSubscription && (
+        <div className="rounded-2xl border border-amber-500/40 bg-gradient-to-r from-amber-500/15 via-amber-500/5 to-transparent p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+          <div className="flex items-start gap-3">
+            <div className="p-2.5 rounded-xl bg-amber-500/20 text-amber-600 dark:text-amber-300 shrink-0">
+              <Crown className="h-5 w-5" />
+            </div>
+            <div className="space-y-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="text-sm font-extrabold text-[var(--text-primary)]">
+                  {activeSubscription.isCancelledGrace
+                    ? `Suscripción cancelada — ${activeSubscription.remainingDays} ${
+                        activeSubscription.remainingDays === 1 ? 'día restante' : 'días restantes'
+                      }`
+                    : `Suscripción activa — ${activeSubscription.planName}`}
+                </h2>
+                <span className="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-gradient-to-r from-amber-500 to-amber-600 text-white">
+                  {activeSubscription.billingInterval === 'ANNUAL' ? 'PRO · Anual' : 'PRO · Mensual'}
+                </span>
+              </div>
+              <p className="text-xs text-[var(--text-secondary)]">
+                Tenés acceso incluido a los cursos por suscripción y una cuota ampliada de{' '}
+                <strong>{activeSubscription.dailyAiTokenLimit.toLocaleString('es-AR')} tokens IA/día</strong>.
+                {activeSubscription.currentPeriodEnd
+                  ? ` Vigente hasta el ${new Date(activeSubscription.currentPeriodEnd).toLocaleDateString('es-AR')}.`
+                  : ''}
+              </p>
+            </div>
+          </div>
+          <Link
+            href="/perfil"
+            className="inline-flex items-center justify-center px-4 py-2 rounded-xl border border-amber-500/40 bg-[var(--bg-primary)] text-xs font-bold text-amber-800 dark:text-amber-200 hover:bg-amber-500/10 shrink-0"
+          >
+            Gestionar en Mi Perfil
+          </Link>
+        </div>
+      )}
 
       {/* KPI Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">

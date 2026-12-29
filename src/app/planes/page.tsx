@@ -1,6 +1,9 @@
+import Link from 'next/link';
 import { prisma, isDatabaseConfigured } from '@/lib/db/prisma';
+import { getCurrentUser } from '@/lib/auth/session';
+import { getUserActiveSubscriptionSummary } from '@/lib/payments/access';
 import { SubscribeButton } from '@/components/SubscribeButton';
-import { Check, Sparkles } from 'lucide-react';
+import { Check, Sparkles, Crown } from 'lucide-react';
 
 export default async function PlanesPage() {
   let plans: Array<{
@@ -16,6 +19,9 @@ export default async function PlanesPage() {
     isActive: boolean;
   }> = [];
   let freeDailyTokens = 15000;
+  const user = await getCurrentUser();
+  const activeSub =
+    user && isDatabaseConfigured() ? await getUserActiveSubscriptionSummary(user.id) : null;
 
   if (isDatabaseConfigured()) {
     try {
@@ -65,6 +71,36 @@ export default async function PlanesPage() {
         </p>
       </div>
 
+      {activeSub && (
+        <div className="rounded-2xl border border-amber-500/40 bg-amber-500/10 p-5 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <Crown className="h-5 w-5 text-amber-500 shrink-0" />
+            <div className="text-xs text-[var(--text-primary)]">
+              <strong>
+                {activeSub.isCancelledGrace
+                  ? `Tu suscripción "${activeSub.planName}" fue cancelada, pero sigue vigente por ${activeSub.remainingDays} ${
+                      activeSub.remainingDays === 1 ? 'día' : 'días'
+                    }`
+                  : `Ya sos suscriptor de ${activeSub.planName}`}
+              </strong>
+              {activeSub.currentPeriodEnd && (
+                <span className="text-[var(--text-secondary)]">
+                  {' '}
+                  · Vigente hasta el{' '}
+                  {new Date(activeSub.currentPeriodEnd).toLocaleDateString('es-AR')}
+                </span>
+              )}
+            </div>
+          </div>
+          <Link
+            href="/perfil"
+            className="px-4 py-2 rounded-xl border border-amber-500/40 bg-[var(--bg-primary)] text-xs font-bold text-amber-800 dark:text-amber-200 hover:bg-amber-500/10"
+          >
+            Gestionar en Mi Perfil
+          </Link>
+        </div>
+      )}
+
       {plans.length === 0 ? (
         <div className="bg-[var(--bg-secondary)] border border-dashed border-[var(--glass-border)] rounded-3xl p-10 text-center space-y-2">
           <p className="text-sm font-bold text-[var(--text-primary)]">
@@ -84,19 +120,30 @@ export default async function PlanesPage() {
               isAnnual && monthlyPlan && annualSavingsCents > 0
                 ? Math.round((annualSavingsCents / (monthlyPlan.priceCents * 12)) * 100)
                 : 0;
+            const isCurrentPlan = activeSub?.planSlug === plan.slug;
             return (
               <div
                 key={plan.id}
                 className={`bg-[var(--bg-secondary)] rounded-3xl p-8 flex flex-col justify-between space-y-6 border ${
-                  isAnnual ? 'border-[var(--accent)] shadow-lg shadow-[var(--accent)]/10' : 'border-[var(--glass-border)]'
+                  isCurrentPlan
+                    ? 'border-amber-500 shadow-lg shadow-amber-500/10'
+                    : isAnnual
+                      ? 'border-[var(--accent)] shadow-lg shadow-[var(--accent)]/10'
+                      : 'border-[var(--glass-border)]'
                 }`}
               >
                 <div className="space-y-4">
-                  <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
                     <span className="text-xs font-bold uppercase tracking-wider text-[var(--accent)]">
                       {isAnnual ? 'Anual' : 'Mensual'}
                     </span>
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      {isCurrentPlan && (
+                        <span className="inline-flex items-center gap-1 text-[10px] px-2.5 py-0.5 rounded-full bg-gradient-to-r from-amber-500 to-amber-600 text-white font-extrabold">
+                          <Crown className="h-3 w-3" />
+                          Tu plan actual
+                        </span>
+                      )}
                       {isAnnual && annualSavingsCents > 0 && (
                         <span className="text-[10px] px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-extrabold">
                           Ahorrás {formatARS(annualSavingsCents)}/año · {annualSavingsPct}% OFF
@@ -142,12 +189,22 @@ export default async function PlanesPage() {
                   </ul>
                 </div>
 
-                <SubscribeButton
-                  planSlug={plan.slug}
-                  enabled={enabled}
-                  priceCents={plan.priceCents}
-                  currency={plan.currency}
-                />
+                {isCurrentPlan && !activeSub?.isCancelledGrace ? (
+                  <Link
+                    href="/perfil"
+                    className="w-full py-3 px-5 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-white text-sm font-extrabold flex items-center justify-center gap-2 transition-all"
+                  >
+                    <Crown className="h-4 w-4" />
+                    <span>Plan activo · Gestionar en Mi Perfil</span>
+                  </Link>
+                ) : (
+                  <SubscribeButton
+                    planSlug={plan.slug}
+                    enabled={enabled}
+                    priceCents={plan.priceCents}
+                    currency={plan.currency}
+                  />
+                )}
               </div>
             );
           })}
