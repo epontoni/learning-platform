@@ -3,6 +3,7 @@ import { prisma, isDatabaseConfigured } from '@/lib/db/prisma';
 import { getCurrentUser } from '@/lib/auth/session';
 import { getUserActiveSubscriptionSummary } from '@/lib/payments/access';
 import { SubscribeButton } from '@/components/SubscribeButton';
+import { getBillingIntervalMeta } from '@/lib/payments/billing-intervals';
 import { Check, Sparkles, Crown } from 'lucide-react';
 
 export default async function PlanesPage() {
@@ -32,18 +33,24 @@ export default async function PlanesPage() {
       if (tutorCfg?.defaultDailyTokenLimit) {
         freeDailyTokens = tutorCfg.defaultDailyTokenLimit;
       }
-      plans = dbPlans.map((p) => ({
-        id: p.id,
-        slug: p.slug,
-        name: p.name,
-        description: p.description,
-        billingInterval: p.billingInterval,
-        priceCents: p.priceCents,
-        currency: p.currency,
-        dailyAiTokenLimit: p.dailyAiTokenLimit,
-        features: Array.isArray(p.features) ? (p.features as string[]) : [],
-        isActive: p.isActive,
-      }));
+      plans = dbPlans
+        .map((p) => ({
+          id: p.id,
+          slug: p.slug,
+          name: p.name,
+          description: p.description,
+          billingInterval: p.billingInterval,
+          priceCents: p.priceCents,
+          currency: p.currency,
+          dailyAiTokenLimit: p.dailyAiTokenLimit,
+          features: Array.isArray(p.features) ? (p.features as string[]) : [],
+          isActive: p.isActive,
+        }))
+        .sort(
+          (a, b) =>
+            getBillingIntervalMeta(a.billingInterval).sortOrder -
+              getBillingIntervalMeta(b.billingInterval).sortOrder || a.priceCents - b.priceCents
+        );
     } catch (err) {
       console.warn('[planes] DB unavailable:', err);
     }
@@ -119,16 +126,20 @@ export default async function PlanesPage() {
         >
           {plans.map((plan) => {
             const enabled = plan.isActive && plan.priceCents > 0;
+            const meta = getBillingIntervalMeta(plan.billingInterval);
             const isAnnual = plan.billingInterval === 'ANNUAL';
-            const monthlyEquivalentCents = isAnnual ? Math.round(plan.priceCents / 12) : plan.priceCents;
+            const isMultiMonth = meta.months > 1;
+            const monthlyEquivalentCents = isMultiMonth
+              ? Math.round(plan.priceCents / meta.months)
+              : plan.priceCents;
             const monthlyPlan = plans
               .filter((p) => p.billingInterval === 'MONTHLY' && p.isActive && p.priceCents > 0)
               .sort((a, b) => a.priceCents - b.priceCents)[0];
-            const annualSavingsCents =
-              isAnnual && monthlyPlan ? monthlyPlan.priceCents * 12 - plan.priceCents : 0;
-            const annualSavingsPct =
-              isAnnual && monthlyPlan && annualSavingsCents > 0
-                ? Math.round((annualSavingsCents / (monthlyPlan.priceCents * 12)) * 100)
+            const periodSavingsCents =
+              isMultiMonth && monthlyPlan ? monthlyPlan.priceCents * meta.months - plan.priceCents : 0;
+            const periodSavingsPct =
+              isMultiMonth && monthlyPlan && periodSavingsCents > 0
+                ? Math.round((periodSavingsCents / (monthlyPlan.priceCents * meta.months)) * 100)
                 : 0;
             const isCurrentPlan = activeSub?.planSlug === plan.slug;
             return (
@@ -145,7 +156,7 @@ export default async function PlanesPage() {
                 <div className="space-y-4">
                   <div className="flex items-center justify-between gap-2 flex-wrap">
                     <span className="text-xs font-bold uppercase tracking-wider text-[var(--accent)]">
-                      {isAnnual ? 'Anual' : 'Mensual'}
+                      {meta.shortLabel}
                     </span>
                     <div className="flex items-center gap-2 flex-wrap">
                       {isCurrentPlan && (
@@ -154,9 +165,9 @@ export default async function PlanesPage() {
                           Tu plan actual
                         </span>
                       )}
-                      {isAnnual && annualSavingsCents > 0 && (
+                      {isMultiMonth && periodSavingsCents > 0 && (
                         <span className="text-[10px] px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-extrabold">
-                          Ahorrás {formatARS(annualSavingsCents)}/año · {annualSavingsPct}% OFF
+                          Ahorrás {formatARS(periodSavingsCents)} · {periodSavingsPct}% OFF
                         </span>
                       )}
                       {!enabled && (
@@ -172,11 +183,11 @@ export default async function PlanesPage() {
                       {plan.priceCents > 0 ? formatARS(plan.priceCents) : 'Precio por definir'}
                       {plan.priceCents > 0 && (
                         <span className="text-sm font-semibold text-[var(--text-muted)] ml-1.5">
-                          {isAnnual ? 'ARS / año' : 'ARS / mes'}
+                          {meta.unitSuffix}
                         </span>
                       )}
                     </div>
-                    {isAnnual && plan.priceCents > 0 && (
+                    {isMultiMonth && plan.priceCents > 0 && (
                       <div className="text-xs font-semibold text-emerald-600 dark:text-emerald-400">
                         Equivale a {formatARS(monthlyEquivalentCents)} / mes
                       </div>

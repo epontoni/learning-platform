@@ -2,6 +2,11 @@ import crypto from 'crypto';
 import { MercadoPagoConfig, Order, Preference, Payment, PaymentRefund, PreApproval, Invoice } from 'mercadopago';
 import { timingSafeEqualHex } from '@/lib/security/sanitize';
 import { getAppBaseUrl } from '@/lib/auth/email';
+import {
+  type BillingIntervalValue,
+  type CouponScopeValue,
+  getBillingIntervalMonths,
+} from '@/lib/payments/billing-intervals';
 
 export function isMercadoPagoConfigured(): boolean {
   const token = process.env.MERCADOPAGO_ACCESS_TOKEN;
@@ -484,11 +489,7 @@ export async function fetchMercadoPagoInvoice(invoiceId: string) {
   return invoice.get({ id: invoiceId });
 }
 
-export type CouponScopeType =
-  | 'ALL'
-  | 'COURSE'
-  | 'SUBSCRIPTION_MONTHLY'
-  | 'SUBSCRIPTION_ANNUAL';
+export type CouponScopeType = CouponScopeValue;
 
 export function isCouponApplicableToTarget(
   coupon: {
@@ -500,7 +501,7 @@ export function isCouponApplicableToTarget(
     | { kind: 'COURSE'; courseId: string }
     | {
         kind: 'SUBSCRIPTION';
-        billingInterval: 'MONTHLY' | 'ANNUAL';
+        billingInterval: BillingIntervalValue;
         hasPriorSubscription?: boolean;
       }
 ): { valid: boolean; reason?: string } {
@@ -522,6 +523,20 @@ export function isCouponApplicableToTarget(
   if (coupon.scope === 'SUBSCRIPTION_MONTHLY') {
     if (target.kind !== 'SUBSCRIPTION' || target.billingInterval !== 'MONTHLY') {
       return { valid: false, reason: 'Este cupón solo aplica a la suscripción mensual.' };
+    }
+    return { valid: true };
+  }
+
+  if (coupon.scope === 'SUBSCRIPTION_QUARTERLY') {
+    if (target.kind !== 'SUBSCRIPTION' || target.billingInterval !== 'QUARTERLY') {
+      return { valid: false, reason: 'Este cupón solo aplica a la suscripción trimestral.' };
+    }
+    return { valid: true };
+  }
+
+  if (coupon.scope === 'SUBSCRIPTION_SEMIANNUAL') {
+    if (target.kind !== 'SUBSCRIPTION' || target.billingInterval !== 'SEMIANNUAL') {
+      return { valid: false, reason: 'Este cupón solo aplica a la suscripción semestral.' };
     }
     return { valid: true };
   }
@@ -557,7 +572,7 @@ export async function createMercadoPagoSubscription(input: {
   reason: string;
   amountCents: number;
   currency?: string;
-  billingInterval: 'MONTHLY' | 'ANNUAL';
+  billingInterval: BillingIntervalValue;
   payerEmail: string;
 }): Promise<{ id: string; initPoint: string }> {
   const client = getMercadoPagoClient();
@@ -577,7 +592,7 @@ export async function createMercadoPagoSubscription(input: {
       payer_email: payerEmail,
       back_url: `${backUrlBase}/checkout/resultado?ref=${encodeURIComponent(input.externalReference)}&type=subscription`,
       auto_recurring: {
-        frequency: input.billingInterval === 'ANNUAL' ? 12 : 1,
+        frequency: getBillingIntervalMonths(input.billingInterval),
         frequency_type: 'months',
         transaction_amount: transactionAmount,
         currency_id: input.currency || 'ARS',

@@ -5,6 +5,7 @@ import { prisma, isDatabaseConfigured } from '@/lib/db/prisma';
 import { requireRole, AuthError } from '@/lib/auth/permissions';
 import { verifySameOrigin } from '@/lib/security/csrf';
 import { logAuditEvent } from '@/lib/security/audit';
+import { BILLING_INTERVALS } from '@/lib/payments/billing-intervals';
 
 function slugifyPlan(input: string): string {
   return input
@@ -24,7 +25,7 @@ const planCreateSchema = z.object({
     .max(100),
   slug: z.string().trim().max(64).optional(),
   description: z.string().trim().max(500).optional().default(''),
-  billingInterval: z.enum(['MONTHLY', 'ANNUAL']),
+  billingInterval: z.enum(BILLING_INTERVALS),
   priceCents: z
     .number()
     .int()
@@ -48,7 +49,7 @@ const planPatchSchema = z.object({
   name: z.string().trim().min(2).max(100).optional(),
   slug: z.string().trim().min(2).max(64).optional(),
   description: z.string().trim().max(500).optional(),
-  billingInterval: z.enum(['MONTHLY', 'ANNUAL']).optional(),
+  billingInterval: z.enum(BILLING_INTERVALS).optional(),
   priceCents: z.number().int().min(0).max(100_000_000).optional(),
   dailyAiTokenLimit: z.number().int().min(1000).max(10_000_000).optional(),
   features: z.array(z.string().trim().min(1).max(200)).max(20).optional(),

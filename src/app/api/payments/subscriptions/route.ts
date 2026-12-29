@@ -6,6 +6,7 @@ import { prisma, isDatabaseConfigured } from '@/lib/db/prisma';
 import { getCurrentUser } from '@/lib/auth/session';
 import { verifySameOrigin } from '@/lib/security/csrf';
 import { hasUserPriorSubscription } from '@/lib/payments/access';
+import { getBillingIntervalDays } from '@/lib/payments/billing-intervals';
 import {
   isMercadoPagoConfigured,
   createMercadoPagoSubscription,
@@ -135,7 +136,7 @@ export async function POST(req: Request) {
   if (finalAmountCents === 0 && couponId) {
     const now = new Date();
     const periodEnd = new Date(
-      now.getTime() + (plan.billingInterval === 'ANNUAL' ? 365 : 30) * 24 * 60 * 60 * 1000
+      now.getTime() + getBillingIntervalDays(plan.billingInterval) * 24 * 60 * 60 * 1000
     );
     const externalReference = `sub_promo_${plan.id}_${user.id}_${crypto.randomUUID()}`;
 

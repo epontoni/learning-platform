@@ -4,6 +4,10 @@ import * as React from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { LogOut, User as UserIcon, Crown } from 'lucide-react';
+import {
+  type BillingIntervalValue,
+  getBillingIntervalMeta,
+} from '@/lib/payments/billing-intervals';
 
 export function UserMenuClient({
   user,
@@ -13,7 +17,7 @@ export function UserMenuClient({
     role: string;
     subscription?: {
       planName: string;
-      billingInterval: 'MONTHLY' | 'ANNUAL';
+      billingInterval: BillingIntervalValue;
       isCancelledGrace: boolean;
     } | null;
   } | null;
@@ -56,9 +60,7 @@ export function UserMenuClient({
 
   const isSubscriber = Boolean(user.subscription);
   const subBadgeLabel = user.subscription
-    ? user.subscription.billingInterval === 'ANNUAL'
-      ? 'PRO · Anual'
-      : 'PRO · Mensual'
+    ? getBillingIntervalMeta(user.subscription.billingInterval).shortPro
     : null;
 
   return (

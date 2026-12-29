@@ -1,6 +1,10 @@
 import type { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/db/prisma';
 import { extractCouponFromHistory } from '@/lib/payments/mercadopago';
+import {
+  type BillingIntervalValue,
+  getBillingIntervalDays,
+} from '@/lib/payments/billing-intervals';
 
 /**
  * Prisma filter matching a subscription that currently grants access:
@@ -30,7 +34,7 @@ export interface ActiveSubscriptionSummary {
   id: string;
   planSlug: string;
   planName: string;
-  billingInterval: 'MONTHLY' | 'ANNUAL';
+  billingInterval: BillingIntervalValue;
   dailyAiTokenLimit: number;
   status: string;
   currentPeriodEnd: string | null;
@@ -323,8 +327,7 @@ export async function applyVerifiedSubscriptionOutcome(params: {
       params.currentPeriodEnd ??
       (params.status === 'AUTHORIZED'
         ? new Date(
-            Date.now() +
-              (sub.plan.billingInterval === 'ANNUAL' ? 365 : 30) * 24 * 60 * 60 * 1000
+            Date.now() + getBillingIntervalDays(sub.plan.billingInterval) * 24 * 60 * 60 * 1000
           )
         : sub.currentPeriodEnd);
 

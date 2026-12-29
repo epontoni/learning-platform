@@ -7,6 +7,7 @@ import {
   calculateDiscountedAmount,
   isCouponApplicableToTarget,
 } from '@/lib/payments/mercadopago';
+import type { BillingIntervalValue } from '@/lib/payments/billing-intervals';
 
 const schema = z
   .object({
@@ -40,7 +41,7 @@ export async function POST(req: Request) {
     | { kind: 'COURSE'; courseId: string }
     | {
         kind: 'SUBSCRIPTION';
-        billingInterval: 'MONTHLY' | 'ANNUAL';
+        billingInterval: BillingIntervalValue;
         hasPriorSubscription?: boolean;
       };
 

@@ -10,6 +10,10 @@ import {
   extractCouponFromHistory,
   isCouponApplicableToTarget,
 } from '@/lib/payments/mercadopago';
+import {
+  getBillingIntervalMonths,
+  getBillingIntervalDays,
+} from '@/lib/payments/billing-intervals';
 
 describe('Mercado Pago Security & Pricing', () => {
   const secret = 'test_webhook_secret_key_123';
@@ -241,5 +245,48 @@ describe('Mercado Pago Security & Pricing', () => {
         { kind: 'COURSE', courseId: 'c1' }
       ).valid
     ).toBe(false);
+  });
+
+  it('supports quarterly and semiannual billing intervals for subscriptions and coupons', () => {
+    expect(getBillingIntervalMonths('MONTHLY')).toBe(1);
+    expect(getBillingIntervalMonths('QUARTERLY')).toBe(3);
+    expect(getBillingIntervalMonths('SEMIANNUAL')).toBe(6);
+    expect(getBillingIntervalMonths('ANNUAL')).toBe(12);
+
+    expect(getBillingIntervalDays('MONTHLY')).toBe(30);
+    expect(getBillingIntervalDays('QUARTERLY')).toBe(90);
+    expect(getBillingIntervalDays('SEMIANNUAL')).toBe(180);
+    expect(getBillingIntervalDays('ANNUAL')).toBe(365);
+
+    expect(
+      isCouponApplicableToTarget(
+        { scope: 'SUBSCRIPTION_QUARTERLY', applicableCourseId: null },
+        { kind: 'SUBSCRIPTION', billingInterval: 'QUARTERLY' }
+      ).valid
+    ).toBe(true);
+    expect(
+      isCouponApplicableToTarget(
+        { scope: 'SUBSCRIPTION_QUARTERLY', applicableCourseId: null },
+        { kind: 'SUBSCRIPTION', billingInterval: 'SEMIANNUAL' }
+      ).valid
+    ).toBe(false);
+    expect(
+      isCouponApplicableToTarget(
+        { scope: 'SUBSCRIPTION_SEMIANNUAL', applicableCourseId: null },
+        { kind: 'SUBSCRIPTION', billingInterval: 'SEMIANNUAL' }
+      ).valid
+    ).toBe(true);
+    expect(
+      isCouponApplicableToTarget(
+        { scope: 'SUBSCRIPTION_SEMIANNUAL', applicableCourseId: null },
+        { kind: 'SUBSCRIPTION', billingInterval: 'MONTHLY' }
+      ).valid
+    ).toBe(false);
+    expect(
+      isCouponApplicableToTarget(
+        { scope: 'ALL', applicableCourseId: null },
+        { kind: 'SUBSCRIPTION', billingInterval: 'SEMIANNUAL' }
+      ).valid
+    ).toBe(true);
   });
 });

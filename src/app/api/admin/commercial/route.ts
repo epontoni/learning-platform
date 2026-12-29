@@ -4,13 +4,9 @@ import { prisma } from '@/lib/db/prisma';
 import { requireRole, AuthError } from '@/lib/auth/permissions';
 import { verifySameOrigin } from '@/lib/security/csrf';
 import { logAuditEvent } from '@/lib/security/audit';
+import { COUPON_SCOPES } from '@/lib/payments/billing-intervals';
 
-const couponScopeEnum = z.enum([
-  'ALL',
-  'COURSE',
-  'SUBSCRIPTION_MONTHLY',
-  'SUBSCRIPTION_ANNUAL',
-]);
+const couponScopeEnum = z.enum(COUPON_SCOPES);
 
 const couponCreateSchema = z.object({
   code: z.string().trim().min(3, 'El código debe tener al menos 3 caracteres.').max(40),

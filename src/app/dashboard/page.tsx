@@ -5,6 +5,7 @@ import { prisma, isDatabaseConfigured } from '@/lib/db/prisma';
 import { getUserActiveSubscriptionSummary } from '@/lib/payments/access';
 import { syncUserCertificates } from '@/lib/learning/certificates';
 import { generateLearningRecommendations } from '@/lib/learning/competencies';
+import { getBillingIntervalMeta } from '@/lib/payments/billing-intervals';
 import {
   BookOpen,
   Award,
@@ -267,7 +268,7 @@ export default async function DashboardPage() {
                     : `Suscripción activa — ${activeSubscription.planName}`}
                 </h2>
                 <span className="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-gradient-to-r from-amber-500 to-amber-600 text-white">
-                  {activeSubscription.billingInterval === 'ANNUAL' ? 'PRO · Anual' : 'PRO · Mensual'}
+                  {getBillingIntervalMeta(activeSubscription.billingInterval).shortPro}
                 </span>
               </div>
               <p className="text-xs text-[var(--text-secondary)]">

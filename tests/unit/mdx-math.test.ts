@@ -1,5 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import katex from 'katex';
+import { serialize } from 'next-mdx-remote/serialize';
+import remarkMath from 'remark-math';
+import rehypeKatex from 'rehype-katex';
 import { normalizeMdxDisplayMath } from '@/lib/content/mdx-math';
 
 describe('normalizeMdxDisplayMath', () => {
@@ -79,5 +82,65 @@ describe('normalizeMdxDisplayMath', () => {
   it('preserves blockquote prefix for blockquoted display math', () => {
     const normalized = normalizeMdxDisplayMath('> $$ a + b = c $$');
     expect(normalized).toBe('> $$\n> a + b = c\n> $$');
+  });
+
+  it('converts inline \\( ... \\) math to $ ... $ without touching code blocks or inline code', () => {
+    const input = [
+      'La función \\(\\chi_{\\mathbb{Q}}(x)\\) en \\([x_{i-1},x_i]\\).',
+      'Código inline: `\\(no_tocar\\)`.',
+      '```latex',
+      '\\(tampoco_tocar\\)',
+      '```',
+    ].join('\n');
+
+    const normalized = normalizeMdxDisplayMath(input);
+    expect(normalized).toContain('La función $\\chi_{\\mathbb{Q}}(x)$ en $[x_{i-1},x_i]$.');
+    expect(normalized).toContain('Código inline: `\\(no_tocar\\)`.');
+    expect(normalized).toContain('```latex\n\\(tampoco_tocar\\)\n```');
+  });
+
+  it('normalizes didactic block opening and closing tags and compiles a full Riemann lesson with MDX', async () => {
+    const lesson = [
+      '<IntroBlock>En esta lección abordaremos el desarrollo básico de la integral de Riemann.',
+      '</IntroBlock>',
+      '',
+      '# Definiciones básicas',
+      '',
+      'Denotaremos este conjunto por $B[a, b]$, es decir,',
+      '',
+      '$$ B[a, b] = {f | \\text{ para algún } M ∈ R, |f(x)| ≤ M \\text{ para todo } x ∈ [a, b]} $$.',
+      '',
+      '<ExampleBlock title="Ejemplo resuelto">',
+      'Para \\(x \\in [0,1]\\), sea',
+      '\\[',
+      'f(x)=',
+      '\\begin{cases}',
+      '\\dfrac{1}{x}, & \\text{si } x\\neq 0,\\\\[6pt]',
+      '0, & \\text{si } x=0.',
+      '\\end{cases}',
+      '\\]',
+      'Esta función es \\(\\chi_{\\mathbb{Q}}(x)\\) en \\([x_{i-1},x_i]\\).',
+      '</ExampleBlock>',
+      '',
+      '<DefinitionBlock>',
+      'Sea \\(f\\in B[a,b]\\).',
+      '\\[',
+      'P=\\{x_0,x_1,\\ldots,x_n\\},',
+      '\\]',
+      '</DefinitionBlock>',
+    ].join('\n');
+
+    const normalized = normalizeMdxDisplayMath(lesson);
+    expect(normalized).toContain('<IntroBlock>\n\nEn esta lección');
+    expect(normalized).toContain('$\\chi_{\\mathbb{Q}}(x)$');
+
+    const compiled = await serialize(normalized, {
+      parseFrontmatter: true,
+      mdxOptions: {
+        remarkPlugins: [remarkMath],
+        rehypePlugins: [[rehypeKatex, { strict: 'ignore', trust: false }]],
+      },
+    });
+    expect(compiled.compiledSource.length).toBeGreaterThan(0);
   });
 });

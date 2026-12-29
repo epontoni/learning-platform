@@ -17,11 +17,15 @@ import {
 } from 'lucide-react';
 import { PasswordInput } from '@/components/ui/PasswordInput';
 import { SignaturePadUploader } from '@/components/ui/SignaturePadUploader';
+import {
+  type BillingIntervalValue,
+  getBillingIntervalMeta,
+} from '@/lib/payments/billing-intervals';
 
 export interface ProfileSubscription {
   id: string;
   planName: string;
-  billingInterval: 'MONTHLY' | 'ANNUAL';
+  billingInterval: BillingIntervalValue;
   priceCents: number;
   status: string;
   currentPeriodStart: string | null;
@@ -412,12 +416,12 @@ export function ProfileClient({
                 <div className="font-bold text-sm text-[var(--text-primary)] mt-0.5">
                   {subscription.planName}{' '}
                   <span className="text-[11px] font-semibold text-[var(--text-muted)]">
-                    ({subscription.billingInterval === 'ANNUAL' ? 'Anual' : 'Mensual'})
+                    ({getBillingIntervalMeta(subscription.billingInterval).shortLabel})
                   </span>
                 </div>
                 <div className="text-[11px] font-mono text-[var(--text-secondary)]">
                   {formatARS(subscription.priceCents)} /{' '}
-                  {subscription.billingInterval === 'ANNUAL' ? 'año' : 'mes'}
+                  {getBillingIntervalMeta(subscription.billingInterval).periodNoun}
                 </div>
               </div>
               <div className="space-y-1">

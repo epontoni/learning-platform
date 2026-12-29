@@ -17,6 +17,7 @@ import {
   User as UserIcon,
   Crown,
 } from 'lucide-react';
+import type { BillingIntervalValue } from '@/lib/payments/billing-intervals';
 
 interface NavUser {
   firstName: string;
@@ -24,7 +25,7 @@ interface NavUser {
   role: 'ADMIN' | 'TEACHER' | 'STUDENT';
   subscription?: {
     planName: string;
-    billingInterval: 'MONTHLY' | 'ANNUAL';
+    billingInterval: BillingIntervalValue;
     isCancelledGrace: boolean;
   } | null;
 }

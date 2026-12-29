@@ -37,6 +37,14 @@ import {
 } from '@/components/admin/AnnouncementsManager';
 import { PasswordInput } from '@/components/ui/PasswordInput';
 import { SignaturePadUploader } from '@/components/ui/SignaturePadUploader';
+import {
+  BILLING_INTERVALS,
+  BILLING_INTERVAL_META,
+  getBillingIntervalMeta,
+  isBillingIntervalValue,
+  type BillingIntervalValue,
+  type CouponScopeValue,
+} from '@/lib/payments/billing-intervals';
 
 interface AdminCategoryItem {
   id: string;
@@ -82,7 +90,7 @@ interface AdminPlanItem {
   slug: string;
   name: string;
   description: string;
-  billingInterval: 'MONTHLY' | 'ANNUAL';
+  billingInterval: BillingIntervalValue;
   priceCents: number;
   currency?: string;
   dailyAiTokenLimit: number;
@@ -160,7 +168,7 @@ interface AdminOverviewData {
     course: { title: string } | null;
     subscriptionPlan?: {
       name: string;
-      billingInterval: 'MONTHLY' | 'ANNUAL';
+      billingInterval: BillingIntervalValue;
     } | null;
     coupon?: {
       code: string;
@@ -179,7 +187,7 @@ interface AdminOverviewData {
     userName: string;
     userEmail: string;
     planName: string;
-    billingInterval: 'MONTHLY' | 'ANNUAL';
+    billingInterval: BillingIntervalValue;
     priceCents: number;
     status: string;
     currentPeriodStart: string | null;
@@ -193,7 +201,7 @@ interface AdminOverviewData {
     id: string;
     code: string;
     description?: string;
-    scope: 'ALL' | 'COURSE' | 'SUBSCRIPTION_MONTHLY' | 'SUBSCRIPTION_ANNUAL';
+    scope: CouponScopeValue;
     firstSubscriptionOnly: boolean;
     applicableCourseId: string | null;
     discountType: 'PERCENTAGE' | 'FIXED_AMOUNT';
@@ -282,9 +290,7 @@ export function AdminDashboardClient({ role }: { role: 'ADMIN' | 'TEACHER' }) {
   // Commercial state
   const [newCouponCode, setNewCouponCode] = React.useState('');
   const [newCouponDescription, setNewCouponDescription] = React.useState('');
-  const [newCouponScope, setNewCouponScope] = React.useState<
-    'ALL' | 'COURSE' | 'SUBSCRIPTION_MONTHLY' | 'SUBSCRIPTION_ANNUAL'
-  >('ALL');
+  const [newCouponScope, setNewCouponScope] = React.useState<CouponScopeValue>('ALL');
   const [newCouponFirstSubOnly, setNewCouponFirstSubOnly] = React.useState(false);
   const [newCouponCourseId, setNewCouponCourseId] = React.useState('');
   const [newCouponPct, setNewCouponPct] = React.useState(15);
@@ -294,9 +300,7 @@ export function AdminDashboardClient({ role }: { role: 'ADMIN' | 'TEACHER' }) {
   const [editingCouponId, setEditingCouponId] = React.useState<string | null>(null);
   const [editCouponCode, setEditCouponCode] = React.useState('');
   const [editCouponDescription, setEditCouponDescription] = React.useState('');
-  const [editCouponScope, setEditCouponScope] = React.useState<
-    'ALL' | 'COURSE' | 'SUBSCRIPTION_MONTHLY' | 'SUBSCRIPTION_ANNUAL'
-  >('ALL');
+  const [editCouponScope, setEditCouponScope] = React.useState<CouponScopeValue>('ALL');
   const [editCouponFirstSubOnly, setEditCouponFirstSubOnly] = React.useState(false);
   const [editCouponCourseId, setEditCouponCourseId] = React.useState('');
   const [editCouponValue, setEditCouponValue] = React.useState(15);
@@ -310,7 +314,7 @@ export function AdminDashboardClient({ role }: { role: 'ADMIN' | 'TEACHER' }) {
   const [newPlanName, setNewPlanName] = React.useState('');
   const [newPlanSlug, setNewPlanSlug] = React.useState('');
   const [newPlanDescription, setNewPlanDescription] = React.useState('');
-  const [newPlanInterval, setNewPlanInterval] = React.useState<'MONTHLY' | 'ANNUAL'>('MONTHLY');
+  const [newPlanInterval, setNewPlanInterval] = React.useState<BillingIntervalValue>('MONTHLY');
   const [newPlanPriceARS, setNewPlanPriceARS] = React.useState('10000');
   const [newPlanDailyTokens, setNewPlanDailyTokens] = React.useState('250000');
   const [newPlanFeaturesText, setNewPlanFeaturesText] = React.useState('');
@@ -319,7 +323,7 @@ export function AdminDashboardClient({ role }: { role: 'ADMIN' | 'TEACHER' }) {
   const [editPlanName, setEditPlanName] = React.useState('');
   const [editPlanSlug, setEditPlanSlug] = React.useState('');
   const [editPlanDescription, setEditPlanDescription] = React.useState('');
-  const [editPlanInterval, setEditPlanInterval] = React.useState<'MONTHLY' | 'ANNUAL'>('MONTHLY');
+  const [editPlanInterval, setEditPlanInterval] = React.useState<BillingIntervalValue>('MONTHLY');
   const [editPlanPriceARS, setEditPlanPriceARS] = React.useState('0');
   const [editPlanDailyTokens, setEditPlanDailyTokens] = React.useState('100000');
   const [editPlanFeaturesText, setEditPlanFeaturesText] = React.useState('');
@@ -2136,12 +2140,17 @@ export function AdminDashboardClient({ role }: { role: 'ADMIN' | 'TEACHER' }) {
                         <select
                           value={newPlanInterval}
                           onChange={(e) =>
-                            setNewPlanInterval(e.target.value === 'ANNUAL' ? 'ANNUAL' : 'MONTHLY')
+                            setNewPlanInterval(
+                              isBillingIntervalValue(e.target.value) ? e.target.value : 'MONTHLY'
+                            )
                           }
                           className="w-full px-2.5 py-1.5 rounded-lg border border-[var(--glass-border)] bg-[var(--bg-secondary)]"
                         >
-                          <option value="MONTHLY">Mensual</option>
-                          <option value="ANNUAL">Anual</option>
+                          {BILLING_INTERVALS.map((iv) => (
+                            <option key={iv} value={iv}>
+                              {BILLING_INTERVAL_META[iv].label}
+                            </option>
+                          ))}
                         </select>
                       </div>
                       <div className="space-y-1">
@@ -2295,13 +2304,18 @@ export function AdminDashboardClient({ role }: { role: 'ADMIN' | 'TEACHER' }) {
                                     value={editPlanInterval}
                                     onChange={(e) =>
                                       setEditPlanInterval(
-                                        e.target.value === 'ANNUAL' ? 'ANNUAL' : 'MONTHLY'
+                                        isBillingIntervalValue(e.target.value)
+                                          ? e.target.value
+                                          : 'MONTHLY'
                                       )
                                     }
                                     className="w-full px-2.5 py-1.5 rounded-lg border border-[var(--glass-border)] bg-[var(--bg-secondary)]"
                                   >
-                                    <option value="MONTHLY">Mensual</option>
-                                    <option value="ANNUAL">Anual</option>
+                                    {BILLING_INTERVALS.map((iv) => (
+                                      <option key={iv} value={iv}>
+                                        {BILLING_INTERVAL_META[iv].label}
+                                      </option>
+                                    ))}
                                   </select>
                                 </div>
                                 <div className="space-y-1">
@@ -2395,7 +2409,7 @@ export function AdminDashboardClient({ role }: { role: 'ADMIN' | 'TEACHER' }) {
                                 </div>
                                 <div className="flex items-center gap-1.5 flex-wrap justify-end shrink-0">
                                   <span className="text-[10px] px-2 py-0.5 rounded-full bg-[var(--bg-tertiary)] text-[var(--text-secondary)] font-bold">
-                                    {plan.billingInterval === 'ANNUAL' ? 'ANUAL' : 'MENSUAL'}
+                                    {getBillingIntervalMeta(plan.billingInterval).badge}
                                   </span>
                                   <span
                                     className={`text-[10px] px-2 py-0.5 rounded-full font-bold ${
@@ -2528,11 +2542,7 @@ export function AdminDashboardClient({ role }: { role: 'ADMIN' | 'TEACHER' }) {
                     <select
                       value={newCouponScope}
                       onChange={(e) => {
-                        const val = e.target.value as
-                          | 'ALL'
-                          | 'COURSE'
-                          | 'SUBSCRIPTION_MONTHLY'
-                          | 'SUBSCRIPTION_ANNUAL';
+                        const val = e.target.value as CouponScopeValue;
                         setNewCouponScope(val);
                         if (val !== 'COURSE') setNewCouponCourseId('');
                         if (val === 'COURSE') setNewCouponFirstSubOnly(false);
@@ -2542,6 +2552,8 @@ export function AdminDashboardClient({ role }: { role: 'ADMIN' | 'TEACHER' }) {
                       <option value="ALL">Todo</option>
                       <option value="COURSE">Compra de curso</option>
                       <option value="SUBSCRIPTION_MONTHLY">Suscripción mensual</option>
+                      <option value="SUBSCRIPTION_QUARTERLY">Suscripción trimestral</option>
+                      <option value="SUBSCRIPTION_SEMIANNUAL">Suscripción semestral</option>
                       <option value="SUBSCRIPTION_ANNUAL">Suscripción anual</option>
                     </select>
                   </div>
@@ -2656,6 +2668,8 @@ export function AdminDashboardClient({ role }: { role: 'ADMIN' | 'TEACHER' }) {
                       <option value="ALL_SCOPE">Todo</option>
                       <option value="COURSE">Compra de curso</option>
                       <option value="SUBSCRIPTION_MONTHLY">Suscripción mensual</option>
+                      <option value="SUBSCRIPTION_QUARTERLY">Suscripción trimestral</option>
+                      <option value="SUBSCRIPTION_SEMIANNUAL">Suscripción semestral</option>
                       <option value="SUBSCRIPTION_ANNUAL">Suscripción anual</option>
                     </select>
                     <select
@@ -2720,14 +2734,18 @@ export function AdminDashboardClient({ role }: { role: 'ADMIN' | 'TEACHER' }) {
                           const scopeLabel =
                             cp.scope === 'SUBSCRIPTION_MONTHLY'
                               ? 'Suscripción mensual'
-                              : cp.scope === 'SUBSCRIPTION_ANNUAL'
-                                ? 'Suscripción anual'
-                                : cp.scope === 'COURSE'
-                                  ? cp.applicableCourseId
-                                    ? data.courses.find((c) => c.id === cp.applicableCourseId)
-                                        ?.title || 'Curso específico'
-                                    : 'Todos los cursos'
-                                  : 'Todo';
+                              : cp.scope === 'SUBSCRIPTION_QUARTERLY'
+                                ? 'Suscripción trimestral'
+                                : cp.scope === 'SUBSCRIPTION_SEMIANNUAL'
+                                  ? 'Suscripción semestral'
+                                  : cp.scope === 'SUBSCRIPTION_ANNUAL'
+                                    ? 'Suscripción anual'
+                                    : cp.scope === 'COURSE'
+                                      ? cp.applicableCourseId
+                                        ? data.courses.find((c) => c.id === cp.applicableCourseId)
+                                            ?.title || 'Curso específico'
+                                        : 'Todos los cursos'
+                                      : 'Todo';
 
                           if (isEditing) {
                             return (
@@ -2749,11 +2767,7 @@ export function AdminDashboardClient({ role }: { role: 'ADMIN' | 'TEACHER' }) {
                                   <select
                                     value={editCouponScope}
                                     onChange={(e) => {
-                                      const val = e.target.value as
-                                        | 'ALL'
-                                        | 'COURSE'
-                                        | 'SUBSCRIPTION_MONTHLY'
-                                        | 'SUBSCRIPTION_ANNUAL';
+                                      const val = e.target.value as CouponScopeValue;
                                       setEditCouponScope(val);
                                       if (val !== 'COURSE') setEditCouponCourseId('');
                                       if (val === 'COURSE') setEditCouponFirstSubOnly(false);
@@ -2763,6 +2777,8 @@ export function AdminDashboardClient({ role }: { role: 'ADMIN' | 'TEACHER' }) {
                                     <option value="ALL">Todo</option>
                                     <option value="COURSE">Compra de curso</option>
                                     <option value="SUBSCRIPTION_MONTHLY">Suscripción mensual</option>
+                                    <option value="SUBSCRIPTION_QUARTERLY">Suscripción trimestral</option>
+                                    <option value="SUBSCRIPTION_SEMIANNUAL">Suscripción semestral</option>
                                     <option value="SUBSCRIPTION_ANNUAL">Suscripción anual</option>
                                   </select>
                                   {editCouponScope === 'COURSE' ? (
@@ -3099,7 +3115,7 @@ export function AdminDashboardClient({ role }: { role: 'ADMIN' | 'TEACHER' }) {
                             <td className="p-3">
                               <div className="font-semibold">{sub.planName}</div>
                               <div className="text-[10px] text-[var(--text-muted)]">
-                                {sub.billingInterval === 'ANNUAL' ? 'Anual' : 'Mensual'}
+                                {getBillingIntervalMeta(sub.billingInterval).shortLabel}
                               </div>
                             </td>
                             <td className="p-3">
@@ -3384,11 +3400,9 @@ export function AdminDashboardClient({ role }: { role: 'ADMIN' | 'TEACHER' }) {
                                 <div className="font-semibold">
                                   {p.course?.title ||
                                     (p.subscriptionPlan
-                                      ? `${p.subscriptionPlan.name} (${
-                                          p.subscriptionPlan.billingInterval === 'ANNUAL'
-                                            ? 'Cuota anual'
-                                            : 'Cuota mensual'
-                                        })`
+                                      ? `${p.subscriptionPlan.name} (Cuota ${getBillingIntervalMeta(
+                                          p.subscriptionPlan.billingInterval
+                                        ).shortLabel.toLowerCase()})`
                                       : 'Suscripción')}
                                 </div>
                                 {p.mpPaymentId && (

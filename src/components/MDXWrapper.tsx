@@ -1,8 +1,9 @@
-import { MDXRemote } from 'next-mdx-remote/rsc';
+import { compileMDX } from 'next-mdx-remote/rsc';
 import remarkMath from 'remark-math';
 import rehypeKatex from 'rehype-katex';
 import React from 'react';
 import { normalizeMdxDisplayMath } from '@/lib/content/mdx-math';
+import { LessonLivePreview } from '@/components/admin/LessonLivePreview';
 import { QuizMultipleChoice } from '@/components/QuizMultipleChoice';
 import { SemanticEval } from '@/components/SemanticEval';
 import { GeoGebra } from '@/components/GeoGebra';
@@ -151,20 +152,27 @@ const components = {
 
 export async function MDXWrapper({ source }: MDXWrapperProps) {
   const normalizedSource = normalizeMdxDisplayMath(source);
+  let compiledContent: React.ReactNode = null;
+  try {
+    const { content } = await compileMDX({
+      source: normalizedSource,
+      options: {
+        parseFrontmatter: true,
+        blockJS: false,
+        mdxOptions: {
+          remarkPlugins: [remarkMath],
+          rehypePlugins: [[rehypeKatex, { strict: 'ignore', trust: false }]],
+        },
+      },
+      components,
+    });
+    compiledContent = content;
+  } catch (err) {
+    console.error('[MDXWrapper] MDX compile error, using LessonLivePreview fallback:', err);
+  }
   return (
     <div className="prose dark:prose-invert max-w-none min-w-0">
-      <MDXRemote
-        source={normalizedSource}
-        options={{
-          parseFrontmatter: true,
-          blockJS: false,
-          mdxOptions: {
-            remarkPlugins: [remarkMath],
-            rehypePlugins: [[rehypeKatex, { strict: 'ignore', trust: false }]],
-          },
-        }}
-        components={components}
-      />
+      {compiledContent ?? <LessonLivePreview source={normalizedSource} />}
     </div>
   );
 }

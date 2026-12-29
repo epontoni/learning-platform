@@ -1,17 +1,36 @@
 /**
- * Normalizes display math blocks (`$$ ... $$` and `\[ ... \]`) so remark-math@6
- * always parses them as flow/block math (`math-display`, displayMode: true)
- * matching LessonLivePreview's MathRenderer 1:1.
+ * Normalizes MDX + LaTeX math and didactic block syntax so remark-math@6 and MDX v3
+ * always parse lessons reliably, matching LessonLivePreview 1:1.
  *
  * Specifically handles:
  * - Single-line `$$ formula $$`
  * - Trailing punctuation like `$$ formula $$.` or `$$ formula $$,`
  * - LaTeX display delimiters `\[ formula \]`
+ * - LaTeX inline delimiters `\( formula \)` -> `$ formula $`
  * - Blockquoted display math `> $$ formula $$`
+ * - Didactic opening/closing tags written inline with multiline content
+ *   (e.g. `<IntroBlock>Text...\n</IntroBlock>`)
  *
  * Safely skips YAML frontmatter, fenced code blocks, inline code spans,
- * JSX tags/attributes, escaped delimiters, and inline `$ ... $` math.
+ * JSX attributes, escaped delimiters, and existing inline `$ ... $` math.
  */
+const DIDACTIC_BLOCK_TAGS = new Set([
+  'IntroBlock',
+  'PriorKnowledgeBlock',
+  'ProblemSituationBlock',
+  'DefinitionBlock',
+  'TheoremBlock',
+  'LemmaBlock',
+  'CorollaryBlock',
+  'ProofBlock',
+  'ExampleBlock',
+  'CounterexampleBlock',
+  'RemarkBlock',
+  'SynthesisBlock',
+  'BibliographyBlock',
+  'DidacticBlock',
+]);
+
 export function normalizeMdxDisplayMath(source: string): string {
   const input = source.replace(/\r\n/g, '\n');
 
@@ -135,9 +154,65 @@ export function normalizeMdxDisplayMath(source: string): string {
         }
         j += 1;
       }
-      out += body.slice(i, j);
+      const tagStr = body.slice(i, j);
+      const openMatch = tagStr.match(/^<([A-Za-z][A-Za-z0-9]*)\b/);
+      const closeMatch = tagStr.match(/^<\/([A-Za-z][A-Za-z0-9]*)\s*>$/);
+
+      if (openMatch && !tagStr.endsWith('/>') && DIDACTIC_BLOCK_TAGS.has(openMatch[1])) {
+        const tagName = openMatch[1];
+        const nextNl = body.indexOf('\n', j);
+        const restOfLine = body.slice(j, nextNl === -1 ? len : nextNl);
+        if (restOfLine.trim().length > 0 && !restOfLine.includes(`</${tagName}>`)) {
+          out += `${tagStr}\n\n`;
+          let nextIdx = j;
+          while (nextIdx < len && (body[nextIdx] === ' ' || body[nextIdx] === '\t')) {
+            nextIdx += 1;
+          }
+          i = nextIdx;
+          continue;
+        }
+      } else if (closeMatch && DIDACTIC_BLOCK_TAGS.has(closeMatch[1])) {
+        const tagName = closeMatch[1];
+        const linePrefix = getCurrentLinePrefix(out);
+        if (linePrefix.trim().length > 0 && !linePrefix.includes(`<${tagName}`)) {
+          out = out.replace(/[ \t]+$/, '');
+          out += `\n\n${tagStr}`;
+          i = j;
+          continue;
+        }
+      }
+
+      out += tagStr;
       i = j;
       continue;
+    }
+
+    // 3b. Inline LaTeX math `\( ... \)` -> `$ ... $` (remark-math@6 ignores `\(...\)`)
+    if (body[i] === '\\' && body[i + 1] === '(') {
+      let j = i + 2;
+      let foundClose = -1;
+      while (j < len - 1) {
+        if (body[j] === '\\' && body[j + 1] === '\\') {
+          j += 2;
+          continue;
+        }
+        if (body[j] === '\\' && body[j + 1] === ')') {
+          foundClose = j;
+          break;
+        }
+        j += 1;
+      }
+      if (foundClose !== -1) {
+        const inner = body
+          .slice(i + 2, foundClose)
+          .trim()
+          .replace(/\s*\n\s*/g, ' ');
+        if (inner.length > 0) {
+          out += `$${inner}$`;
+          i = foundClose + 2;
+          continue;
+        }
+      }
     }
 
     // 4. Display math `$$ ... $$` or `\[ ... \]`
@@ -246,3 +321,5 @@ export function normalizeMdxDisplayMath(source: string): string {
 
   return frontmatter + out;
 }
+
+export const normalizeMdxMath = normalizeMdxDisplayMath;
