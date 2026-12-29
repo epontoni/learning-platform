@@ -1,6 +1,7 @@
 import { GoogleGenAI } from '@google/genai';
 import type { Prisma, TutorMode } from '@prisma/client';
 import { prisma, isDatabaseConfigured } from '@/lib/db/prisma';
+import { getEffectiveSubscriptionWhere } from '@/lib/payments/access';
 import { retrieveRelevantChunks, type RetrievedCitation } from './rag';
 
 export type ApiTutorMode =
@@ -190,7 +191,8 @@ export async function runTutorInteraction(params: {
   if (params.userId && isDatabaseConfigured()) {
     try {
       const activeSub = await prisma.subscription.findFirst({
-        where: { userId: params.userId, status: 'AUTHORIZED' },
+        where: getEffectiveSubscriptionWhere(params.userId),
+        orderBy: { currentPeriodEnd: 'desc' },
         include: { plan: { select: { dailyAiTokenLimit: true } } },
       });
       if (activeSub?.plan?.dailyAiTokenLimit) {

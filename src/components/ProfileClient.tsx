@@ -1,9 +1,34 @@
 'use client';
 
 import * as React from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Loader2, Save, Trash2, CheckCircle2, AlertCircle } from 'lucide-react';
+import {
+  Loader2,
+  Save,
+  Trash2,
+  CheckCircle2,
+  AlertCircle,
+  CreditCard,
+  CalendarClock,
+  Tag,
+  XCircle,
+} from 'lucide-react';
 import { PasswordInput } from '@/components/ui/PasswordInput';
+
+export interface ProfileSubscription {
+  id: string;
+  planName: string;
+  billingInterval: 'MONTHLY' | 'ANNUAL';
+  priceCents: number;
+  status: string;
+  currentPeriodStart: string | null;
+  currentPeriodEnd: string | null;
+  cancelledAt: string | null;
+  couponCode: string | null;
+  remainingDays: number;
+  hasAutoRenewal: boolean;
+}
 
 interface ProfileClientProps {
   initialUser: {
@@ -12,9 +37,17 @@ interface ProfileClientProps {
     email: string;
     role: string;
   };
+  initialSubscription: ProfileSubscription | null;
 }
 
-export function ProfileClient({ initialUser }: ProfileClientProps) {
+const formatARS = (cents: number) =>
+  new Intl.NumberFormat('es-AR', {
+    style: 'currency',
+    currency: 'ARS',
+    maximumFractionDigits: 0,
+  }).format(cents / 100);
+
+export function ProfileClient({ initialUser, initialSubscription }: ProfileClientProps) {
   const router = useRouter();
   const [firstName, setFirstName] = React.useState(initialUser.firstName);
   const [lastName, setLastName] = React.useState(initialUser.lastName);
@@ -22,6 +55,10 @@ export function ProfileClient({ initialUser }: ProfileClientProps) {
   const [newPassword, setNewPassword] = React.useState('');
   const [saving, setSaving] = React.useState(false);
   const [deleting, setDeleting] = React.useState(false);
+  const [cancellingSub, setCancellingSub] = React.useState(false);
+  const [subscription, setSubscription] = React.useState<ProfileSubscription | null>(
+    initialSubscription
+  );
   const [feedback, setFeedback] = React.useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
   const handleSave = async (e: React.FormEvent) => {
@@ -51,6 +88,58 @@ export function ProfileClient({ initialUser }: ProfileClientProps) {
       setFeedback({ type: 'err', text: 'Error de conexión.' });
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleCancelSubscription = async () => {
+    if (!subscription) return;
+    const untilText = subscription.currentPeriodEnd
+      ? ` Conservarás el acceso hasta el ${new Date(subscription.currentPeriodEnd).toLocaleDateString('es-AR')} (${subscription.remainingDays} ${subscription.remainingDays === 1 ? 'día restante' : 'días restantes'}).`
+      : '';
+    const confirmed = window.confirm(
+      `¿Seguro que deseás cancelar tu suscripción "${subscription.planName}"? No se realizarán nuevos cobros.${untilText}`
+    );
+    if (!confirmed) return;
+
+    setCancellingSub(true);
+    setFeedback(null);
+    try {
+      const res = await fetch(`/api/payments/subscriptions/${subscription.id}/cancel`, {
+        method: 'POST',
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setFeedback({
+          type: 'err',
+          text: data.error || 'No se pudo cancelar la suscripción.',
+        });
+      } else {
+        const endMs = subscription.currentPeriodEnd
+          ? new Date(subscription.currentPeriodEnd).getTime()
+          : null;
+        const remainingDays =
+          endMs && endMs > Date.now()
+            ? Math.max(1, Math.ceil((endMs - Date.now()) / (24 * 60 * 60 * 1000)))
+            : 0;
+        setSubscription({
+          ...subscription,
+          status: 'CANCELLED',
+          cancelledAt: new Date().toISOString(),
+          remainingDays,
+        });
+        setFeedback({
+          type: 'ok',
+          text:
+            remainingDays > 0 && subscription.currentPeriodEnd
+              ? `Suscripción cancelada. No se realizarán nuevos cobros y conservás el acceso hasta el ${new Date(subscription.currentPeriodEnd).toLocaleDateString('es-AR')}.`
+              : 'Suscripción cancelada correctamente.',
+        });
+        router.refresh();
+      }
+    } catch {
+      setFeedback({ type: 'err', text: 'Error de conexión al cancelar la suscripción.' });
+    } finally {
+      setCancellingSub(false);
     }
   };
 
@@ -156,6 +245,155 @@ export function ProfileClient({ initialUser }: ProfileClientProps) {
           Guardar cambios
         </button>
       </form>
+
+      {/* Subscription Management */}
+      <div className="bg-[var(--bg-secondary)] border border-[var(--glass-border)] rounded-2xl p-6 space-y-4">
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <CreditCard className="h-4 w-4 text-[var(--accent)]" />
+            <h2 className="text-sm font-extrabold text-[var(--text-primary)]">Mi suscripción</h2>
+          </div>
+          {subscription && (
+            <span
+              className={`text-[10px] px-2.5 py-0.5 rounded-full font-bold ${
+                subscription.status === 'AUTHORIZED'
+                  ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                  : subscription.status === 'CANCELLED' && subscription.remainingDays > 0
+                    ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                    : subscription.status === 'PENDING'
+                      ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                      : 'bg-slate-500/15 text-slate-600 dark:text-slate-300'
+              }`}
+            >
+              {subscription.status === 'AUTHORIZED'
+                ? 'ACTIVA'
+                : subscription.status === 'CANCELLED' && subscription.remainingDays > 0
+                  ? 'CANCELADA (VIGENTE)'
+                  : subscription.status}
+            </span>
+          )}
+        </div>
+
+        {!subscription ? (
+          <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-[var(--text-secondary)]">
+            <p>No tenés una suscripción activa en este momento.</p>
+            <Link
+              href="/planes"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white text-xs font-bold"
+            >
+              Ver planes de suscripción
+            </Link>
+          </div>
+        ) : (
+          <div className="space-y-4 text-xs">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-4 rounded-xl bg-[var(--bg-primary)] border border-[var(--glass-border)]">
+              <div>
+                <div className="text-[10px] font-bold uppercase text-[var(--text-muted)]">Plan</div>
+                <div className="font-bold text-sm text-[var(--text-primary)] mt-0.5">
+                  {subscription.planName}{' '}
+                  <span className="text-[11px] font-semibold text-[var(--text-muted)]">
+                    ({subscription.billingInterval === 'ANNUAL' ? 'Anual' : 'Mensual'})
+                  </span>
+                </div>
+                <div className="text-[11px] font-mono text-[var(--text-secondary)]">
+                  {formatARS(subscription.priceCents)} /{' '}
+                  {subscription.billingInterval === 'ANNUAL' ? 'año' : 'mes'}
+                </div>
+              </div>
+              <div className="space-y-1">
+                <div className="flex items-center gap-1.5 text-[var(--text-secondary)]">
+                  <CalendarClock className="h-3.5 w-3.5 text-[var(--accent)]" />
+                  <span>
+                    Inicio:{' '}
+                    <strong>
+                      {subscription.currentPeriodStart
+                        ? new Date(subscription.currentPeriodStart).toLocaleDateString('es-AR')
+                        : '—'}
+                    </strong>
+                  </span>
+                </div>
+                <div className="text-[var(--text-secondary)] pl-5">
+                  {subscription.status === 'AUTHORIZED' && subscription.hasAutoRenewal
+                    ? 'Próxima renovación: '
+                    : 'Vigencia hasta: '}
+                  <strong>
+                    {subscription.currentPeriodEnd
+                      ? new Date(subscription.currentPeriodEnd).toLocaleDateString('es-AR')
+                      : '—'}
+                  </strong>
+                </div>
+                {subscription.couponCode && (
+                  <div className="pl-5">
+                    <span className="inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-full bg-[var(--accent)]/15 text-[var(--accent)] font-mono font-bold">
+                      <Tag className="h-3 w-3" />
+                      Cupón: {subscription.couponCode}
+                    </span>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {subscription.status === 'AUTHORIZED' && (
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <p className="text-[11px] text-[var(--text-muted)] max-w-md">
+                  {subscription.hasAutoRenewal
+                    ? 'Tu suscripción tiene renovación automática con Mercado Pago. Si la cancelás, no habrá nuevos cobros y conservarás el acceso hasta el final del período ya abonado.'
+                    : 'Tu suscripción promocional no posee renovación automática y finalizará en la fecha indicada.'}
+                </p>
+                <button
+                  type="button"
+                  disabled={cancellingSub}
+                  onClick={() => void handleCancelSubscription()}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-rose-500/40 bg-rose-500/10 hover:bg-rose-500/20 text-rose-700 dark:text-rose-300 text-xs font-bold disabled:opacity-50"
+                >
+                  {cancellingSub ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <XCircle className="h-3.5 w-3.5" />
+                  )}
+                  Cancelar suscripción
+                </button>
+              </div>
+            )}
+
+            {subscription.status === 'CANCELLED' && subscription.remainingDays > 0 && (
+              <div className="flex flex-wrap items-center justify-between gap-3 p-3.5 rounded-xl border border-amber-500/30 bg-amber-500/10 text-amber-800 dark:text-amber-200">
+                <p className="text-[11px]">
+                  Cancelaste la renovación automática. Seguís teniendo acceso completo durante{' '}
+                  <strong>
+                    {subscription.remainingDays}{' '}
+                    {subscription.remainingDays === 1 ? 'día restante' : 'días restantes'}
+                  </strong>
+                  {subscription.currentPeriodEnd
+                    ? ` (hasta el ${new Date(subscription.currentPeriodEnd).toLocaleDateString('es-AR')}).`
+                    : '.'}
+                </p>
+                <Link
+                  href="/planes"
+                  className="px-3 py-1.5 rounded-lg bg-[var(--accent)] text-white text-[11px] font-bold shrink-0"
+                >
+                  Volver a suscribirme
+                </Link>
+              </div>
+            )}
+
+            {(subscription.status !== 'AUTHORIZED' &&
+              !(subscription.status === 'CANCELLED' && subscription.remainingDays > 0)) && (
+              <div className="flex flex-wrap items-center justify-between gap-3 text-[var(--text-secondary)]">
+                <p className="text-[11px]">
+                  Tu última suscripción no está vigente. Podés reactivar un plan cuando quieras.
+                </p>
+                <Link
+                  href="/planes"
+                  className="px-4 py-2 rounded-xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white text-xs font-bold"
+                >
+                  Ver planes
+                </Link>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
 
       <div className="bg-rose-500/5 border border-rose-500/20 rounded-2xl p-6 space-y-3">
         <h2 className="text-sm font-bold text-rose-700 dark:text-rose-300">

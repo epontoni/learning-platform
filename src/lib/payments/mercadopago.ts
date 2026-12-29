@@ -1,5 +1,5 @@
 import crypto from 'crypto';
-import { MercadoPagoConfig, Order, Preference, Payment, PreApproval } from 'mercadopago';
+import { MercadoPagoConfig, Order, Preference, Payment, PaymentRefund, PreApproval, Invoice } from 'mercadopago';
 import { timingSafeEqualHex } from '@/lib/security/sanitize';
 import { getAppBaseUrl } from '@/lib/auth/email';
 
@@ -127,8 +127,11 @@ export function mapMpOrderStatus(
   const detail = (statusDetail || '').toLowerCase();
 
   if (status === 'processed') {
-    if (detail === 'refunded' || detail === 'partially_refunded') {
+    if (detail === 'refunded') {
       return 'REFUNDED';
+    }
+    if (detail === 'partially_refunded') {
+      return 'APPROVED';
     }
     return 'APPROVED';
   }
@@ -261,6 +264,162 @@ export async function fetchMercadoPagoOrder(orderId: string) {
   return orderClient.get({ id: orderId });
 }
 
+export interface PaymentRefundRecord {
+  id: string;
+  amountCents: number;
+  at: string;
+  actorId?: string;
+  mode: 'FULL' | 'PARTIAL';
+  reason?: string;
+  providerRefundId?: string | null;
+}
+
+export function extractRefundSummary(auditPayload: unknown): {
+  refundedCents: number;
+  refunds: PaymentRefundRecord[];
+} {
+  if (!auditPayload || typeof auditPayload !== 'object' || Array.isArray(auditPayload)) {
+    return { refundedCents: 0, refunds: [] };
+  }
+  const obj = auditPayload as Record<string, unknown>;
+  const rawRefunded = Number(obj.refundedCents);
+  const refundedCents = Number.isFinite(rawRefunded) && rawRefunded > 0 ? Math.round(rawRefunded) : 0;
+  const rawList = Array.isArray(obj.refunds) ? obj.refunds : [];
+  const refunds: PaymentRefundRecord[] = [];
+  for (const item of rawList) {
+    if (!item || typeof item !== 'object') continue;
+    const rec = item as Record<string, unknown>;
+    const amount = Number(rec.amountCents);
+    if (typeof rec.id !== 'string' || !Number.isFinite(amount) || amount <= 0) continue;
+    refunds.push({
+      id: rec.id,
+      amountCents: Math.round(amount),
+      at: typeof rec.at === 'string' ? rec.at : '',
+      ...(typeof rec.actorId === 'string' ? { actorId: rec.actorId } : {}),
+      mode: rec.mode === 'FULL' ? 'FULL' : 'PARTIAL',
+      ...(typeof rec.reason === 'string' ? { reason: rec.reason } : {}),
+      providerRefundId:
+        typeof rec.providerRefundId === 'string' || rec.providerRefundId === null
+          ? rec.providerRefundId
+          : null,
+    });
+  }
+  return { refundedCents, refunds };
+}
+
+export function extractCouponFromHistory(history: unknown): {
+  couponId: string | null;
+  couponCode: string | null;
+} {
+  if (!Array.isArray(history)) {
+    return { couponId: null, couponCode: null };
+  }
+  for (const entry of history) {
+    if (!entry || typeof entry !== 'object') continue;
+    const rec = entry as Record<string, unknown>;
+    if (typeof rec.couponCode === 'string' && rec.couponCode.trim().length > 0) {
+      return {
+        couponId: typeof rec.couponId === 'string' && rec.couponId.trim().length > 0 ? rec.couponId : null,
+        couponCode: rec.couponCode.trim(),
+      };
+    }
+  }
+  return { couponId: null, couponCode: null };
+}
+
+export async function refundMercadoPagoOrder(input: {
+  orderId: string;
+  amountCents?: number;
+  transactionId?: string | null;
+  idempotencyKey: string;
+}): Promise<{
+  providerRefundId: string | null;
+  rawStatus?: string;
+  rawStatusDetail?: string;
+}> {
+  const client = getMercadoPagoClient();
+  const orderClient = new Order(client);
+
+  if (typeof input.amountCents === 'number') {
+    let txId =
+      input.transactionId && input.transactionId !== input.orderId ? input.transactionId : null;
+    if (!txId) {
+      const order = await fetchMercadoPagoOrder(input.orderId);
+      txId = order.transactions?.payments?.[0]?.id ?? null;
+    }
+    if (!txId) {
+      throw new Error(
+        'No se encontró la transacción de pago dentro de la orden de Mercado Pago para ejecutar el reembolso parcial.'
+      );
+    }
+
+    const response = await orderClient.refund({
+      id: input.orderId,
+      body: {
+        transactions: [
+          {
+            id: txId,
+            amount: (input.amountCents / 100).toFixed(2),
+          },
+        ],
+      },
+      requestOptions: { idempotencyKey: input.idempotencyKey },
+    });
+
+    return {
+      providerRefundId: response.transactions?.refunds?.[0]?.id ?? response.id ?? null,
+      rawStatus: response.status,
+      rawStatusDetail: response.status_detail,
+    };
+  }
+
+  const response = await orderClient.refund({
+    id: input.orderId,
+    requestOptions: { idempotencyKey: input.idempotencyKey },
+  });
+
+  return {
+    providerRefundId: response.transactions?.refunds?.[0]?.id ?? response.id ?? null,
+    rawStatus: response.status,
+    rawStatusDetail: response.status_detail,
+  };
+}
+
+export async function refundMercadoPagoPayment(input: {
+  paymentId: string;
+  amountCents?: number;
+  idempotencyKey: string;
+}): Promise<{
+  providerRefundId: string | null;
+  rawStatus?: string;
+}> {
+  const client = getMercadoPagoClient();
+  const refundClient = new PaymentRefund(client);
+
+  if (typeof input.amountCents === 'number') {
+    const response = await refundClient.create({
+      payment_id: input.paymentId,
+      body: {
+        amount: Number((input.amountCents / 100).toFixed(2)),
+      },
+      requestOptions: { idempotencyKey: input.idempotencyKey },
+    });
+    return {
+      providerRefundId: response.id !== undefined ? String(response.id) : null,
+      rawStatus: response.status,
+    };
+  }
+
+  const response = await refundClient.total({
+    payment_id: input.paymentId,
+    requestOptions: { idempotencyKey: input.idempotencyKey },
+  });
+  return {
+    providerRefundId: response.id !== undefined ? String(response.id) : null,
+    rawStatus: response.status,
+  };
+}
+
 export async function createCheckoutPreference(input: {
   externalReference: string;
   title: string;
@@ -317,6 +476,57 @@ export async function fetchMercadoPagoPayment(paymentId: string) {
   const client = getMercadoPagoClient();
   const payment = new Payment(client);
   return payment.get({ id: paymentId });
+}
+
+export async function fetchMercadoPagoInvoice(invoiceId: string) {
+  const client = getMercadoPagoClient();
+  const invoice = new Invoice(client);
+  return invoice.get({ id: invoiceId });
+}
+
+export type CouponScopeType =
+  | 'ALL'
+  | 'COURSE'
+  | 'SUBSCRIPTION_MONTHLY'
+  | 'SUBSCRIPTION_ANNUAL';
+
+export function isCouponApplicableToTarget(
+  coupon: { scope: CouponScopeType; applicableCourseId: string | null },
+  target:
+    | { kind: 'COURSE'; courseId: string }
+    | { kind: 'SUBSCRIPTION'; billingInterval: 'MONTHLY' | 'ANNUAL' }
+): { valid: boolean; reason?: string } {
+  if (coupon.scope === 'SUBSCRIPTION_MONTHLY') {
+    if (target.kind !== 'SUBSCRIPTION' || target.billingInterval !== 'MONTHLY') {
+      return { valid: false, reason: 'Este cupón solo aplica a la suscripción mensual.' };
+    }
+    return { valid: true };
+  }
+
+  if (coupon.scope === 'SUBSCRIPTION_ANNUAL') {
+    if (target.kind !== 'SUBSCRIPTION' || target.billingInterval !== 'ANNUAL') {
+      return { valid: false, reason: 'Este cupón solo aplica a la suscripción anual.' };
+    }
+    return { valid: true };
+  }
+
+  if (coupon.scope === 'COURSE') {
+    if (target.kind !== 'COURSE') {
+      return { valid: false, reason: 'Este cupón solo aplica a compras de cursos.' };
+    }
+    if (coupon.applicableCourseId && coupon.applicableCourseId !== target.courseId) {
+      return { valid: false, reason: 'Este cupón no aplica al curso seleccionado.' };
+    }
+    return { valid: true };
+  }
+
+  // scope === 'ALL'
+  if (coupon.applicableCourseId) {
+    if (target.kind !== 'COURSE' || coupon.applicableCourseId !== target.courseId) {
+      return { valid: false, reason: 'Este cupón solo aplica a un curso específico.' };
+    }
+  }
+  return { valid: true };
 }
 
 export async function createMercadoPagoSubscription(input: {

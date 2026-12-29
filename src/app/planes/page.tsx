@@ -77,6 +77,13 @@ export default async function PlanesPage() {
             const enabled = plan.isActive && plan.priceCents > 0;
             const isAnnual = plan.billingInterval === 'ANNUAL';
             const monthlyEquivalentCents = isAnnual ? Math.round(plan.priceCents / 12) : plan.priceCents;
+            const monthlyPlan = plans.find((p) => p.billingInterval === 'MONTHLY' && p.priceCents > 0);
+            const annualSavingsCents =
+              isAnnual && monthlyPlan ? monthlyPlan.priceCents * 12 - plan.priceCents : 0;
+            const annualSavingsPct =
+              isAnnual && monthlyPlan && annualSavingsCents > 0
+                ? Math.round((annualSavingsCents / (monthlyPlan.priceCents * 12)) * 100)
+                : 0;
             return (
               <div
                 key={plan.id}
@@ -90,9 +97,9 @@ export default async function PlanesPage() {
                       {isAnnual ? 'Anual' : 'Mensual'}
                     </span>
                     <div className="flex items-center gap-2">
-                      {isAnnual && (
+                      {isAnnual && annualSavingsCents > 0 && (
                         <span className="text-[10px] px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-extrabold">
-                          Ahorrás $30.000/año · 25% OFF
+                          Ahorrás {formatARS(annualSavingsCents)}/año · {annualSavingsPct}% OFF
                         </span>
                       )}
                       {!enabled && (
@@ -135,7 +142,12 @@ export default async function PlanesPage() {
                   </ul>
                 </div>
 
-                <SubscribeButton planSlug={plan.slug} enabled={enabled} />
+                <SubscribeButton
+                  planSlug={plan.slug}
+                  enabled={enabled}
+                  priceCents={plan.priceCents}
+                  currency={plan.currency}
+                />
               </div>
             );
           })}

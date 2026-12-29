@@ -6,6 +6,7 @@ import {
   fetchMercadoPagoOrder,
   fetchMercadoPagoPayment,
   fetchMercadoPagoPreapproval,
+  fetchMercadoPagoInvoice,
   mapMpOrderStatus,
   mapMpPaymentStatus,
   mapMpPreapprovalStatus,
@@ -14,6 +15,7 @@ import {
 import {
   applyVerifiedPaymentOutcome,
   applyVerifiedSubscriptionOutcome,
+  recordSubscriptionPayment,
 } from '@/lib/payments/access';
 
 export async function POST(req: Request) {
@@ -128,28 +130,43 @@ export async function POST(req: Request) {
     } else if (topic === 'payment') {
       const mpPayment = await fetchMercadoPagoPayment(dataId);
       const extRef = mpPayment.external_reference;
-      if (extRef) {
-        const mappedStatus = mapMpPaymentStatus(mpPayment.status);
-        const amountCents =
-          typeof mpPayment.transaction_amount === 'number'
-            ? Math.round(mpPayment.transaction_amount * 100)
-            : undefined;
+      const mappedStatus = mapMpPaymentStatus(mpPayment.status);
+      const amountCents =
+        typeof mpPayment.transaction_amount === 'number'
+          ? Math.round(mpPayment.transaction_amount * 100)
+          : undefined;
+      const rawPaymentPayload = {
+        id: mpPayment.id,
+        status: mpPayment.status,
+        status_detail: mpPayment.status_detail,
+        external_reference: extRef,
+        transaction_amount: mpPayment.transaction_amount,
+        currency_id: mpPayment.currency_id,
+      };
 
-        await applyVerifiedPaymentOutcome({
+      if (extRef) {
+        const outcome = await applyVerifiedPaymentOutcome({
           externalReference: extRef,
           mpPaymentId: String(mpPayment.id ?? dataId),
           status: mappedStatus,
           statusDetail: mpPayment.status_detail ?? null,
           amountCents,
-          rawPayload: {
-            id: mpPayment.id,
-            status: mpPayment.status,
-            status_detail: mpPayment.status_detail,
-            external_reference: extRef,
-            transaction_amount: mpPayment.transaction_amount,
-            currency_id: mpPayment.currency_id,
-          },
+          rawPayload: rawPaymentPayload,
         });
+
+        // Fallback: recurring subscription charge without a pre-created Payment row
+        if (!outcome.updated) {
+          await recordSubscriptionPayment({
+            externalReference: extRef,
+            mpPaymentId: String(mpPayment.id ?? dataId),
+            amountCents: amountCents ?? 0,
+            currency: mpPayment.currency_id ?? 'ARS',
+            status: mappedStatus,
+            statusDetail: mpPayment.status_detail ?? null,
+            paidAt: mpPayment.date_approved ? new Date(mpPayment.date_approved) : null,
+            rawPayload: rawPaymentPayload,
+          });
+        }
       }
     } else if (topic === 'subscription_preapproval') {
       const mpSub = await fetchMercadoPagoPreapproval(dataId);
@@ -161,6 +178,79 @@ export async function POST(req: Request) {
           currentPeriodEnd: mpSub.next_payment_date ? new Date(mpSub.next_payment_date) : null,
           reason: `mp_status:${mpSub.status}`,
         });
+      }
+    } else if (
+      topic === 'subscription_authorized_payment' ||
+      topic === 'authorized_payments'
+    ) {
+      const invoice = await fetchMercadoPagoInvoice(dataId);
+      const paymentIdStr = invoice.payment?.id ? String(invoice.payment.id) : null;
+      let rawPaymentStatus: string | null = invoice.payment?.status ?? invoice.status ?? null;
+      let statusDetail: string | null = invoice.payment?.status_detail ?? null;
+      let amountCents =
+        typeof invoice.transaction_amount === 'number'
+          ? Math.round(invoice.transaction_amount * 100)
+          : 0;
+      let currency = invoice.currency_id ?? 'ARS';
+      let paidAt: Date | null = invoice.debit_date ? new Date(invoice.debit_date) : null;
+
+      if (paymentIdStr) {
+        try {
+          const mpPayment = await fetchMercadoPagoPayment(paymentIdStr);
+          rawPaymentStatus = mpPayment.status ?? rawPaymentStatus;
+          statusDetail = mpPayment.status_detail ?? statusDetail;
+          if (typeof mpPayment.transaction_amount === 'number') {
+            amountCents = Math.round(mpPayment.transaction_amount * 100);
+          }
+          if (mpPayment.currency_id) {
+            currency = mpPayment.currency_id;
+          }
+          if (mpPayment.date_approved) {
+            paidAt = new Date(mpPayment.date_approved);
+          }
+        } catch {
+          // Fall back to invoice payload if payment details endpoint fails transiently
+        }
+
+        await recordSubscriptionPayment({
+          preapprovalId: invoice.preapproval_id ?? null,
+          externalReference: invoice.external_reference ?? null,
+          mpPaymentId: paymentIdStr,
+          invoiceId: invoice.id ?? dataId,
+          amountCents,
+          currency,
+          status: mapMpPaymentStatus(rawPaymentStatus),
+          statusDetail,
+          paidAt,
+          rawPayload: {
+            apiVersion: 'subscription_invoice',
+            invoiceId: invoice.id ?? dataId,
+            preapprovalId: invoice.preapproval_id ?? null,
+            debitDate: invoice.debit_date ?? null,
+            reason: invoice.reason ?? null,
+            paymentId: paymentIdStr,
+            status: rawPaymentStatus,
+          },
+        });
+      }
+
+      if (invoice.preapproval_id) {
+        try {
+          const mpSub = await fetchMercadoPagoPreapproval(invoice.preapproval_id);
+          if (mpSub.external_reference) {
+            await applyVerifiedSubscriptionOutcome({
+              externalReference: mpSub.external_reference,
+              mpPreapprovalId: String(mpSub.id ?? invoice.preapproval_id),
+              status: mapMpPreapprovalStatus(mpSub.status),
+              currentPeriodEnd: mpSub.next_payment_date
+                ? new Date(mpSub.next_payment_date)
+                : null,
+              reason: `invoice:${invoice.id ?? dataId}`,
+            });
+          }
+        } catch {
+          // Keep webhook processing resilient if preapproval sync fails
+        }
       }
     }
 

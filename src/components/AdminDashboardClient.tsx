@@ -25,6 +25,7 @@ import {
   Copy,
   X,
   Save,
+  RotateCcw,
 } from 'lucide-react';
 import { CourseStructureManager } from '@/components/admin/CourseStructureManager';
 import { PasswordInput } from '@/components/ui/PasswordInput';
@@ -131,18 +132,51 @@ interface AdminOverviewData {
   }>;
   payments: Array<{
     id: string;
+    mpPaymentId?: string | null;
     amountCents: number;
     currency: string;
     status: string;
+    statusDetail?: string | null;
+    productType?: string;
     createdAt: string;
-    user: { email: string };
+    paidAt?: string | null;
+    user: { email: string; firstName?: string; lastName?: string };
     course: { title: string } | null;
+    subscriptionPlan?: {
+      name: string;
+      billingInterval: 'MONTHLY' | 'ANNUAL';
+    } | null;
+    coupon?: {
+      code: string;
+      discountType: 'PERCENTAGE' | 'FIXED_AMOUNT';
+      discountValue: number;
+    } | null;
+    refundedCents?: number;
+    remainingCents?: number;
+    refundsCount?: number;
+    canRefund?: boolean;
+  }>;
+  subscriptions?: Array<{
+    id: string;
+    userName: string;
+    userEmail: string;
+    planName: string;
+    billingInterval: 'MONTHLY' | 'ANNUAL';
+    priceCents: number;
+    status: string;
+    currentPeriodStart: string | null;
+    currentPeriodEnd: string | null;
+    cancelledAt: string | null;
+    createdAt: string;
+    couponCode: string | null;
   }>;
   plans: AdminPlanItem[];
   coupons: Array<{
     id: string;
     code: string;
     description?: string;
+    scope: 'ALL' | 'COURSE' | 'SUBSCRIPTION_MONTHLY' | 'SUBSCRIPTION_ANNUAL';
+    applicableCourseId: string | null;
     discountType: 'PERCENTAGE' | 'FIXED_AMOUNT';
     discountValue: number;
     maxRedemptions: number | null;
@@ -199,15 +233,28 @@ export function AdminDashboardClient({ role }: { role: 'ADMIN' | 'TEACHER' }) {
   // Commercial state
   const [newCouponCode, setNewCouponCode] = React.useState('');
   const [newCouponDescription, setNewCouponDescription] = React.useState('');
+  const [newCouponScope, setNewCouponScope] = React.useState<
+    'ALL' | 'COURSE' | 'SUBSCRIPTION_MONTHLY' | 'SUBSCRIPTION_ANNUAL'
+  >('ALL');
+  const [newCouponCourseId, setNewCouponCourseId] = React.useState('');
   const [newCouponPct, setNewCouponPct] = React.useState(15);
   const [newCouponMaxUses, setNewCouponMaxUses] = React.useState('');
   const [editingCouponId, setEditingCouponId] = React.useState<string | null>(null);
   const [editCouponCode, setEditCouponCode] = React.useState('');
   const [editCouponDescription, setEditCouponDescription] = React.useState('');
+  const [editCouponScope, setEditCouponScope] = React.useState<
+    'ALL' | 'COURSE' | 'SUBSCRIPTION_MONTHLY' | 'SUBSCRIPTION_ANNUAL'
+  >('ALL');
+  const [editCouponCourseId, setEditCouponCourseId] = React.useState('');
   const [editCouponValue, setEditCouponValue] = React.useState(15);
   const [editCouponMaxUses, setEditCouponMaxUses] = React.useState('');
   const [editCouponActive, setEditCouponActive] = React.useState(true);
   const [savingPlanId, setSavingPlanId] = React.useState<string | null>(null);
+  const [refundTargetPaymentId, setRefundTargetPaymentId] = React.useState<string | null>(null);
+  const [refundMode, setRefundMode] = React.useState<'FULL' | 'PARTIAL'>('FULL');
+  const [refundAmountARS, setRefundAmountARS] = React.useState('');
+  const [refundReason, setRefundReason] = React.useState('');
+  const [refundingPaymentId, setRefundingPaymentId] = React.useState<string | null>(null);
 
   // Create user state
   const [newUserFirstName, setNewUserFirstName] = React.useState('');
@@ -601,6 +648,9 @@ export function AdminDashboardClient({ role }: { role: 'ADMIN' | 'TEACHER' }) {
       body: JSON.stringify({
         code: newCouponCode.trim().toUpperCase(),
         description: newCouponDescription.trim(),
+        scope: newCouponScope,
+        applicableCourseId:
+          newCouponScope === 'COURSE' && newCouponCourseId ? newCouponCourseId : null,
         discountType: 'PERCENTAGE',
         discountValue: Number(newCouponPct),
         maxRedemptions: maxUsesNum && maxUsesNum >= 1 ? Math.floor(maxUsesNum) : null,
@@ -610,6 +660,8 @@ export function AdminDashboardClient({ role }: { role: 'ADMIN' | 'TEACHER' }) {
     if (res.ok) {
       setNewCouponCode('');
       setNewCouponDescription('');
+      setNewCouponScope('ALL');
+      setNewCouponCourseId('');
       setNewCouponMaxUses('');
       setNewCouponPct(15);
       setNotice('Cupón creado correctamente.');
@@ -623,6 +675,8 @@ export function AdminDashboardClient({ role }: { role: 'ADMIN' | 'TEACHER' }) {
     setEditingCouponId(cp.id);
     setEditCouponCode(cp.code);
     setEditCouponDescription(cp.description || '');
+    setEditCouponScope(cp.scope || 'ALL');
+    setEditCouponCourseId(cp.applicableCourseId || '');
     setEditCouponValue(cp.discountValue);
     setEditCouponMaxUses(cp.maxRedemptions !== null ? String(cp.maxRedemptions) : '');
     setEditCouponActive(cp.isActive);
@@ -641,6 +695,9 @@ export function AdminDashboardClient({ role }: { role: 'ADMIN' | 'TEACHER' }) {
         id,
         code: editCouponCode.trim().toUpperCase(),
         description: editCouponDescription.trim(),
+        scope: editCouponScope,
+        applicableCourseId:
+          editCouponScope === 'COURSE' && editCouponCourseId ? editCouponCourseId : null,
         discountValue: Number(editCouponValue),
         maxRedemptions: maxUsesNum && maxUsesNum >= 1 ? Math.floor(maxUsesNum) : null,
         isActive: editCouponActive,
@@ -710,6 +767,75 @@ export function AdminDashboardClient({ role }: { role: 'ADMIN' | 'TEACHER' }) {
       currency: 'ARS',
       maximumFractionDigits: 0,
     }).format(cents / 100);
+
+  const openRefundPanel = (payment: AdminOverviewData['payments'][number]) => {
+    const remaining = payment.remainingCents ?? Math.max(0, payment.amountCents - (payment.refundedCents ?? 0));
+    setRefundTargetPaymentId(payment.id);
+    setRefundMode('FULL');
+    setRefundAmountARS((remaining / 100).toFixed(2));
+    setRefundReason('');
+  };
+
+  const handleSubmitRefund = async (payment: AdminOverviewData['payments'][number]) => {
+    const remaining =
+      payment.remainingCents ?? Math.max(0, payment.amountCents - (payment.refundedCents ?? 0));
+    const amountCents =
+      refundMode === 'PARTIAL'
+        ? Math.round(Number(refundAmountARS.replace(',', '.')) * 100)
+        : remaining;
+
+    if (refundMode === 'PARTIAL') {
+      if (!Number.isFinite(amountCents) || amountCents < 100) {
+        setError('Ingresá un monto parcial válido (mínimo $1 ARS).');
+        return;
+      }
+      if (amountCents > remaining) {
+        setError(`El monto parcial no puede superar el saldo reembolsable (${formatARS(remaining)}).`);
+        return;
+      }
+    }
+
+    const willBeFull = amountCents >= remaining;
+    const confirmMsg = willBeFull
+      ? `¿Confirmar reembolso TOTAL por ${formatARS(amountCents)} para ${payment.user.email}?${payment.course ? ' Esto revocará su acceso al curso comprado.' : ''}`
+      : `¿Confirmar reembolso PARCIAL por ${formatARS(amountCents)} para ${payment.user.email}? El acceso al curso se mantendrá activo.`;
+    if (!window.confirm(confirmMsg)) {
+      return;
+    }
+
+    setError(null);
+    setNotice(null);
+    setRefundingPaymentId(payment.id);
+    try {
+      const res = await fetch('/api/admin/payments/refund', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          paymentId: payment.id,
+          mode: refundMode,
+          ...(refundMode === 'PARTIAL' ? { amountCents } : {}),
+          ...(refundReason.trim() ? { reason: refundReason.trim() } : {}),
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        setError(json.error || 'No se pudo procesar el reembolso en Mercado Pago.');
+      } else {
+        setNotice(
+          json.fullyRefunded
+            ? `Reembolso total aplicado (${formatARS(json.refundedCents)}).`
+            : `Reembolso parcial aplicado (${formatARS(json.refundedCents)}). Saldo restante: ${formatARS(json.remainingCents)}.`
+        );
+        setRefundTargetPaymentId(null);
+        setRefundReason('');
+        await load();
+      }
+    } catch {
+      setError('Error de conexión al procesar el reembolso.');
+    } finally {
+      setRefundingPaymentId(null);
+    }
+  };
 
   if (loading) {
     return (
@@ -1481,6 +1607,29 @@ export function AdminDashboardClient({ role }: { role: 'ADMIN' | 'TEACHER' }) {
                   </div>
                   <div className="space-y-1">
                     <label className="block text-[10px] font-bold text-[var(--text-muted)]">
+                      Aplica a
+                    </label>
+                    <select
+                      value={newCouponScope}
+                      onChange={(e) => {
+                        const val = e.target.value as
+                          | 'ALL'
+                          | 'COURSE'
+                          | 'SUBSCRIPTION_MONTHLY'
+                          | 'SUBSCRIPTION_ANNUAL';
+                        setNewCouponScope(val);
+                        if (val !== 'COURSE') setNewCouponCourseId('');
+                      }}
+                      className="w-full px-2.5 py-2 rounded-xl border border-[var(--glass-border)] bg-[var(--bg-primary)] text-xs font-bold"
+                    >
+                      <option value="ALL">Todo</option>
+                      <option value="COURSE">Compra de curso</option>
+                      <option value="SUBSCRIPTION_MONTHLY">Suscripción mensual</option>
+                      <option value="SUBSCRIPTION_ANNUAL">Suscripción anual</option>
+                    </select>
+                  </div>
+                  <div className="space-y-1">
+                    <label className="block text-[10px] font-bold text-[var(--text-muted)]">
                       Descuento (%)
                     </label>
                     <input
@@ -1506,9 +1655,30 @@ export function AdminDashboardClient({ role }: { role: 'ADMIN' | 'TEACHER' }) {
                       className="w-full px-3 py-2 rounded-xl border border-[var(--glass-border)] bg-[var(--bg-primary)] text-xs font-mono"
                     />
                   </div>
+                  {newCouponScope === 'COURSE' && (
+                    <div className="md:col-span-4 space-y-1">
+                      <label className="block text-[10px] font-bold text-[var(--text-muted)]">
+                        Curso específico (opcional)
+                      </label>
+                      <select
+                        value={newCouponCourseId}
+                        onChange={(e) => setNewCouponCourseId(e.target.value)}
+                        className="w-full px-3 py-2 rounded-xl border border-[var(--glass-border)] bg-[var(--bg-primary)] text-xs"
+                      >
+                        <option value="">Todos los cursos</option>
+                        {data.courses.map((c) => (
+                          <option key={c.id} value={c.id}>
+                            {c.title}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  )}
                   <button
                     type="submit"
-                    className="px-4 py-2 rounded-xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white text-xs font-bold"
+                    className={`${
+                      newCouponScope === 'COURSE' ? 'md:col-span-2' : 'md:col-span-6 md:justify-self-end'
+                    } px-5 py-2 rounded-xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white text-xs font-bold`}
                   >
                     Crear cupón
                   </button>
@@ -1519,6 +1689,7 @@ export function AdminDashboardClient({ role }: { role: 'ADMIN' | 'TEACHER' }) {
                     <thead className="bg-[var(--bg-primary)] text-[var(--text-muted)] uppercase text-[10px]">
                       <tr>
                         <th className="p-3">Código / Descripción</th>
+                        <th className="p-3">Alcance</th>
                         <th className="p-3">Descuento</th>
                         <th className="p-3">Usos / Disponibles</th>
                         <th className="p-3">Estado</th>
@@ -1528,7 +1699,7 @@ export function AdminDashboardClient({ role }: { role: 'ADMIN' | 'TEACHER' }) {
                     <tbody className="divide-y divide-[var(--glass-border)]">
                       {data.coupons.length === 0 ? (
                         <tr>
-                          <td colSpan={5} className="p-4 text-[var(--text-muted)]">
+                          <td colSpan={6} className="p-4 text-[var(--text-muted)]">
                             No hay cupones creados todavía.
                           </td>
                         </tr>
@@ -1539,6 +1710,17 @@ export function AdminDashboardClient({ role }: { role: 'ADMIN' | 'TEACHER' }) {
                             cp.maxRedemptions !== null
                               ? Math.max(0, cp.maxRedemptions - cp.redemptionsCount)
                               : null;
+                          const scopeLabel =
+                            cp.scope === 'SUBSCRIPTION_MONTHLY'
+                              ? 'Suscripción mensual'
+                              : cp.scope === 'SUBSCRIPTION_ANNUAL'
+                                ? 'Suscripción anual'
+                                : cp.scope === 'COURSE'
+                                  ? cp.applicableCourseId
+                                    ? data.courses.find((c) => c.id === cp.applicableCourseId)
+                                        ?.title || 'Curso específico'
+                                    : 'Todos los cursos'
+                                  : 'Todo';
 
                           if (isEditing) {
                             return (
@@ -1555,6 +1737,40 @@ export function AdminDashboardClient({ role }: { role: 'ADMIN' | 'TEACHER' }) {
                                     onChange={(e) => setEditCouponDescription(e.target.value)}
                                     className="w-full px-2 py-1 rounded-lg border border-[var(--glass-border)] bg-[var(--bg-primary)] text-[11px]"
                                   />
+                                </td>
+                                <td className="p-2.5 space-y-1.5">
+                                  <select
+                                    value={editCouponScope}
+                                    onChange={(e) => {
+                                      const val = e.target.value as
+                                        | 'ALL'
+                                        | 'COURSE'
+                                        | 'SUBSCRIPTION_MONTHLY'
+                                        | 'SUBSCRIPTION_ANNUAL';
+                                      setEditCouponScope(val);
+                                      if (val !== 'COURSE') setEditCouponCourseId('');
+                                    }}
+                                    className="w-full px-2 py-1 rounded-lg border border-[var(--accent)]/40 bg-[var(--bg-primary)] text-[11px] font-bold"
+                                  >
+                                    <option value="ALL">Todo</option>
+                                    <option value="COURSE">Compra de curso</option>
+                                    <option value="SUBSCRIPTION_MONTHLY">Suscripción mensual</option>
+                                    <option value="SUBSCRIPTION_ANNUAL">Suscripción anual</option>
+                                  </select>
+                                  {editCouponScope === 'COURSE' && (
+                                    <select
+                                      value={editCouponCourseId}
+                                      onChange={(e) => setEditCouponCourseId(e.target.value)}
+                                      className="w-full px-2 py-1 rounded-lg border border-[var(--glass-border)] bg-[var(--bg-primary)] text-[11px]"
+                                    >
+                                      <option value="">Todos los cursos</option>
+                                      {data.courses.map((c) => (
+                                        <option key={c.id} value={c.id}>
+                                          {c.title}
+                                        </option>
+                                      ))}
+                                    </select>
+                                  )}
                                 </td>
                                 <td className="p-2.5">
                                   <div className="flex items-center gap-1">
@@ -1630,6 +1846,11 @@ export function AdminDashboardClient({ role }: { role: 'ADMIN' | 'TEACHER' }) {
                                   </div>
                                 )}
                               </td>
+                              <td className="p-3">
+                                <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-[var(--bg-tertiary)] text-[var(--text-secondary)]">
+                                  {scopeLabel}
+                                </span>
+                              </td>
                               <td className="p-3 font-mono font-bold">
                                 {cp.discountValue}
                                 {cp.discountType === 'PERCENTAGE' ? '%' : ' ARS'}
@@ -1695,33 +1916,305 @@ export function AdminDashboardClient({ role }: { role: 'ADMIN' | 'TEACHER' }) {
               </div>
 
               <div className="bg-[var(--bg-secondary)] border border-[var(--glass-border)] rounded-2xl overflow-x-auto">
+                <div className="px-5 py-4 border-b border-[var(--glass-border)]">
+                  <h2 className="text-sm font-extrabold">Suscripciones</h2>
+                  <p className="text-[11px] text-[var(--text-muted)]">
+                    Fecha de inicio, finalización/vencimiento y uso de cupones de descuento.
+                  </p>
+                </div>
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-[var(--bg-primary)] text-[var(--text-muted)] uppercase text-[10px]">
+                    <tr>
+                      <th className="p-3">Usuario</th>
+                      <th className="p-3">Plan</th>
+                      <th className="p-3">Estado</th>
+                      <th className="p-3">Inicio</th>
+                      <th className="p-3">Finalización</th>
+                      <th className="p-3">Cupón</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[var(--glass-border)]">
+                    {!data.subscriptions || data.subscriptions.length === 0 ? (
+                      <tr>
+                        <td colSpan={6} className="p-4 text-[var(--text-muted)]">
+                          Sin suscripciones registradas todavía.
+                        </td>
+                      </tr>
+                    ) : (
+                      data.subscriptions.map((sub) => {
+                        const statusClass =
+                          sub.status === 'AUTHORIZED'
+                            ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                            : sub.status === 'PENDING'
+                              ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                              : 'bg-rose-500/15 text-rose-700 dark:text-rose-300';
+                        return (
+                          <tr key={sub.id}>
+                            <td className="p-3">
+                              <div className="font-bold text-[var(--text-primary)]">
+                                {sub.userName || 'Sin nombre'}
+                              </div>
+                              <div className="text-[10px] text-[var(--text-muted)]">
+                                {sub.userEmail}
+                              </div>
+                            </td>
+                            <td className="p-3">
+                              <div className="font-semibold">{sub.planName}</div>
+                              <div className="text-[10px] text-[var(--text-muted)]">
+                                {sub.billingInterval === 'ANNUAL' ? 'Anual' : 'Mensual'}
+                              </div>
+                            </td>
+                            <td className="p-3">
+                              <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold ${statusClass}`}>
+                                {sub.status}
+                              </span>
+                            </td>
+                            <td className="p-3 whitespace-nowrap">
+                              {sub.currentPeriodStart
+                                ? new Date(sub.currentPeriodStart).toLocaleDateString('es-AR')
+                                : '—'}
+                            </td>
+                            <td className="p-3 whitespace-nowrap">
+                              <div>
+                                {sub.currentPeriodEnd
+                                  ? new Date(sub.currentPeriodEnd).toLocaleDateString('es-AR')
+                                  : '—'}
+                              </div>
+                              {sub.cancelledAt && (
+                                <div className="text-[10px] text-rose-500">
+                                  Cancelada: {new Date(sub.cancelledAt).toLocaleDateString('es-AR')}
+                                </div>
+                              )}
+                            </td>
+                            <td className="p-3">
+                              {sub.couponCode ? (
+                                <span className="inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-full bg-[var(--accent)]/15 text-[var(--accent)] font-mono font-bold">
+                                  <Tag className="h-3 w-3" />
+                                  Sí · {sub.couponCode}
+                                </span>
+                              ) : (
+                                <span className="text-[11px] text-[var(--text-muted)]">No</span>
+                              )}
+                            </td>
+                          </tr>
+                        );
+                      })
+                    )}
+                  </tbody>
+                </table>
+              </div>
+
+              <div className="bg-[var(--bg-secondary)] border border-[var(--glass-border)] rounded-2xl overflow-x-auto">
+                <div className="px-5 py-4 border-b border-[var(--glass-border)]">
+                  <h2 className="text-sm font-extrabold">Historial de pagos y reembolsos</h2>
+                  <p className="text-[11px] text-[var(--text-muted)]">
+                    Detalle de cupones aplicados y opción para emitir reembolsos totales o parciales en Mercado Pago.
+                  </p>
+                </div>
                 <table className="w-full text-left text-xs">
                   <thead className="bg-[var(--bg-primary)] text-[var(--text-muted)] uppercase text-[10px]">
                     <tr>
                       <th className="p-3">Fecha</th>
                       <th className="p-3">Usuario</th>
-                      <th className="p-3">Curso</th>
+                      <th className="p-3">Concepto</th>
+                      <th className="p-3">Cupón</th>
                       <th className="p-3">Importe</th>
                       <th className="p-3">Estado</th>
+                      <th className="p-3 text-right">Acciones</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[var(--glass-border)]">
                     {data.payments.length === 0 ? (
                       <tr>
-                        <td colSpan={5} className="p-4 text-[var(--text-muted)]">
+                        <td colSpan={7} className="p-4 text-[var(--text-muted)]">
                           Sin transacciones registradas todavía.
                         </td>
                       </tr>
                     ) : (
-                      data.payments.map((p) => (
-                        <tr key={p.id}>
-                          <td className="p-3">{new Date(p.createdAt).toLocaleDateString('es-AR')}</td>
-                          <td className="p-3">{p.user.email}</td>
-                          <td className="p-3">{p.course?.title || 'Suscripción'}</td>
-                          <td className="p-3 font-mono">{formatARS(p.amountCents)}</td>
-                          <td className="p-3 font-bold">{p.status}</td>
-                        </tr>
-                      ))
+                      data.payments.map((p) => {
+                        const refundedCents = p.refundedCents ?? 0;
+                        const remainingCents =
+                          p.remainingCents ??
+                          (p.status === 'REFUNDED' ? 0 : Math.max(0, p.amountCents - refundedCents));
+                        const isRefundingOpen = refundTargetPaymentId === p.id;
+                        const isBusy = refundingPaymentId === p.id;
+                        const statusClass =
+                          p.status === 'APPROVED'
+                            ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                            : p.status === 'REFUNDED'
+                              ? 'bg-slate-500/15 text-slate-700 dark:text-slate-300'
+                              : p.status === 'REJECTED' || p.status === 'CANCELLED'
+                                ? 'bg-rose-500/15 text-rose-700 dark:text-rose-300'
+                                : 'bg-amber-500/15 text-amber-700 dark:text-amber-300';
+
+                        return (
+                          <React.Fragment key={p.id}>
+                            <tr>
+                              <td className="p-3 whitespace-nowrap">
+                                {new Date(p.createdAt).toLocaleDateString('es-AR')}
+                              </td>
+                              <td className="p-3">{p.user.email}</td>
+                              <td className="p-3">
+                                <div className="font-semibold">
+                                  {p.course?.title ||
+                                    (p.subscriptionPlan
+                                      ? `${p.subscriptionPlan.name} (${
+                                          p.subscriptionPlan.billingInterval === 'ANNUAL'
+                                            ? 'Cuota anual'
+                                            : 'Cuota mensual'
+                                        })`
+                                      : 'Suscripción')}
+                                </div>
+                                {p.mpPaymentId && (
+                                  <div className="text-[10px] font-mono text-[var(--text-muted)]">
+                                    MP #{p.mpPaymentId}
+                                  </div>
+                                )}
+                              </td>
+                              <td className="p-3">
+                                {p.coupon ? (
+                                  <span className="inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-full bg-[var(--accent)]/15 text-[var(--accent)] font-mono font-bold">
+                                    <Tag className="h-3 w-3" />
+                                    Sí · {p.coupon.code}
+                                  </span>
+                                ) : (
+                                  <span className="text-[11px] text-[var(--text-muted)]">No</span>
+                                )}
+                              </td>
+                              <td className="p-3 font-mono whitespace-nowrap">
+                                <div>{formatARS(p.amountCents)}</div>
+                                {refundedCents > 0 && (
+                                  <div className="text-[10px] text-amber-600 dark:text-amber-400 font-bold">
+                                    Reembolsado: {formatARS(refundedCents)}
+                                  </div>
+                                )}
+                              </td>
+                              <td className="p-3">
+                                <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold ${statusClass}`}>
+                                  {p.status}
+                                </span>
+                                {p.status === 'APPROVED' &&
+                                  p.statusDetail === 'partially_refunded' && (
+                                    <span className="ml-1.5 text-[9px] px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-700 dark:text-amber-300 font-bold">
+                                      PARCIAL
+                                    </span>
+                                  )}
+                              </td>
+                              <td className="p-3 text-right">
+                                {p.canRefund ? (
+                                  <button
+                                    type="button"
+                                    disabled={isBusy}
+                                    onClick={() =>
+                                      isRefundingOpen
+                                        ? setRefundTargetPaymentId(null)
+                                        : openRefundPanel(p)
+                                    }
+                                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300 text-[11px] font-bold disabled:opacity-50"
+                                  >
+                                    <RotateCcw className="h-3 w-3" />
+                                    {isRefundingOpen ? 'Cerrar' : 'Reembolsar'}
+                                  </button>
+                                ) : (
+                                  <span className="text-[10px] text-[var(--text-muted)]">—</span>
+                                )}
+                              </td>
+                            </tr>
+                            {isRefundingOpen && (
+                              <tr className="bg-amber-500/5">
+                                <td colSpan={7} className="p-4">
+                                  <div className="flex flex-wrap items-end gap-4">
+                                    <div className="space-y-1.5">
+                                      <div className="text-[10px] font-bold uppercase text-[var(--text-muted)]">
+                                        Tipo de reembolso
+                                      </div>
+                                      <div className="flex items-center gap-2">
+                                        <button
+                                          type="button"
+                                          onClick={() => {
+                                            setRefundMode('FULL');
+                                            setRefundAmountARS((remainingCents / 100).toFixed(2));
+                                          }}
+                                          className={`px-3 py-1.5 rounded-lg border text-[11px] font-bold ${
+                                            refundMode === 'FULL'
+                                              ? 'border-[var(--accent)] bg-[var(--accent)] text-white'
+                                              : 'border-[var(--glass-border)] bg-[var(--bg-primary)] text-[var(--text-secondary)]'
+                                          }`}
+                                        >
+                                          Total ({formatARS(remainingCents)})
+                                        </button>
+                                        <button
+                                          type="button"
+                                          onClick={() => setRefundMode('PARTIAL')}
+                                          className={`px-3 py-1.5 rounded-lg border text-[11px] font-bold ${
+                                            refundMode === 'PARTIAL'
+                                              ? 'border-[var(--accent)] bg-[var(--accent)] text-white'
+                                              : 'border-[var(--glass-border)] bg-[var(--bg-primary)] text-[var(--text-secondary)]'
+                                          }`}
+                                        >
+                                          Parcial
+                                        </button>
+                                      </div>
+                                    </div>
+                                    {refundMode === 'PARTIAL' && (
+                                      <div className="space-y-1">
+                                        <label className="block text-[10px] font-bold text-[var(--text-muted)]">
+                                          Monto a reembolsar (ARS, máx. {(remainingCents / 100).toFixed(2)})
+                                        </label>
+                                        <input
+                                          type="number"
+                                          min={1}
+                                          max={remainingCents / 100}
+                                          step="0.01"
+                                          value={refundAmountARS}
+                                          onChange={(e) => setRefundAmountARS(e.target.value)}
+                                          className="w-40 px-3 py-1.5 rounded-lg border border-[var(--glass-border)] bg-[var(--bg-primary)] text-xs font-mono"
+                                        />
+                                      </div>
+                                    )}
+                                    <div className="flex-1 min-w-[180px] space-y-1">
+                                      <label className="block text-[10px] font-bold text-[var(--text-muted)]">
+                                        Motivo (opcional)
+                                      </label>
+                                      <input
+                                        type="text"
+                                        maxLength={200}
+                                        placeholder="Ej. Solicitud del estudiante"
+                                        value={refundReason}
+                                        onChange={(e) => setRefundReason(e.target.value)}
+                                        className="w-full px-3 py-1.5 rounded-lg border border-[var(--glass-border)] bg-[var(--bg-primary)] text-xs"
+                                      />
+                                    </div>
+                                    <div className="flex items-center gap-2">
+                                      <button
+                                        type="button"
+                                        disabled={isBusy}
+                                        onClick={() => void handleSubmitRefund(p)}
+                                        className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 disabled:opacity-50 text-white text-xs font-bold"
+                                      >
+                                        {isBusy ? (
+                                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                        ) : (
+                                          <RotateCcw className="h-3.5 w-3.5" />
+                                        )}
+                                        {isBusy ? 'Procesando...' : 'Confirmar reembolso'}
+                                      </button>
+                                      <button
+                                        type="button"
+                                        disabled={isBusy}
+                                        onClick={() => setRefundTargetPaymentId(null)}
+                                        className="px-3 py-1.5 rounded-lg border border-[var(--glass-border)] text-xs font-bold text-[var(--text-muted)]"
+                                      >
+                                        Cancelar
+                                      </button>
+                                    </div>
+                                  </div>
+                                </td>
+                              </tr>
+                            )}
+                          </React.Fragment>
+                        );
+                      })
                     )}
                   </tbody>
                 </table>

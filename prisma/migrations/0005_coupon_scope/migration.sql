@@ -1,0 +1,8 @@
+CREATE TYPE "CouponScope" AS ENUM ('ALL', 'COURSE', 'SUBSCRIPTION_MONTHLY', 'SUBSCRIPTION_ANNUAL');
+
+ALTER TABLE "Coupon"
+  ADD COLUMN "scope" "CouponScope" NOT NULL DEFAULT 'ALL';
+
+UPDATE "Coupon"
+  SET "scope" = 'COURSE'
+  WHERE "applicableCourseId" IS NOT NULL;

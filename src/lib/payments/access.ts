@@ -1,5 +1,30 @@
 import type { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/db/prisma';
+import { extractCouponFromHistory } from '@/lib/payments/mercadopago';
+
+/**
+ * Prisma filter matching a subscription that currently grants access:
+ * either AUTHORIZED (not past period end) or CANCELLED while still inside
+ * the already-paid period (grace days until currentPeriodEnd).
+ */
+export function getEffectiveSubscriptionWhere(
+  userId: string,
+  now: Date = new Date()
+): Prisma.SubscriptionWhereInput {
+  return {
+    userId,
+    OR: [
+      {
+        status: 'AUTHORIZED',
+        OR: [{ currentPeriodEnd: null }, { currentPeriodEnd: { gt: now } }],
+      },
+      {
+        status: 'CANCELLED',
+        currentPeriodEnd: { gt: now },
+      },
+    ],
+  };
+}
 
 /**
  * Grants course enrollment atomically ONLY after a payment has been verified
@@ -22,6 +47,27 @@ export async function applyVerifiedPaymentOutcome(params: {
       return { updated: false, grantedAccess: false };
     }
 
+    const existingPayload =
+      payment.auditPayload &&
+      typeof payment.auditPayload === 'object' &&
+      !Array.isArray(payment.auditPayload)
+        ? (payment.auditPayload as Record<string, unknown>)
+        : {};
+    const mergedPayload: Record<string, unknown> = {
+      ...existingPayload,
+      ...params.rawPayload,
+      ...(existingPayload.refundedCents !== undefined
+        ? { refundedCents: existingPayload.refundedCents }
+        : {}),
+      ...(existingPayload.refunds !== undefined ? { refunds: existingPayload.refunds } : {}),
+      ...(existingPayload.mpOrderId !== undefined && params.rawPayload.mpOrderId === undefined
+        ? { mpOrderId: existingPayload.mpOrderId }
+        : {}),
+      ...(existingPayload.apiVersion !== undefined && params.rawPayload.apiVersion === undefined
+        ? { apiVersion: existingPayload.apiVersion }
+        : {}),
+    };
+
     // Verify amount integrity when Mercado Pago provides it
     if (
       params.status === 'APPROVED' &&
@@ -34,7 +80,7 @@ export async function applyVerifiedPaymentOutcome(params: {
           status: 'REJECTED',
           statusDetail: 'amount_mismatch',
           mpPaymentId: params.mpPaymentId,
-          auditPayload: params.rawPayload as Prisma.InputJsonValue,
+          auditPayload: mergedPayload as Prisma.InputJsonValue,
         },
       });
       return { updated: true, grantedAccess: false };
@@ -46,7 +92,7 @@ export async function applyVerifiedPaymentOutcome(params: {
         mpPaymentId: params.mpPaymentId,
         status: params.status,
         statusDetail: params.statusDetail ?? null,
-        auditPayload: params.rawPayload as Prisma.InputJsonValue,
+        auditPayload: mergedPayload as Prisma.InputJsonValue,
         ...(params.status === 'APPROVED' && !payment.paidAt ? { paidAt: new Date() } : {}),
       },
     });
@@ -82,7 +128,11 @@ export async function applyVerifiedPaymentOutcome(params: {
       grantedAccess = true;
     }
 
-    if (params.status === 'REFUNDED' && payment.courseId) {
+    if (
+      params.status === 'REFUNDED' &&
+      params.statusDetail !== 'partially_refunded' &&
+      payment.courseId
+    ) {
       await tx.enrollment.updateMany({
         where: {
           userId: payment.userId,
@@ -133,6 +183,10 @@ export async function applyVerifiedSubscriptionOutcome(params: {
           )
         : sub.currentPeriodEnd);
 
+    const stillValidAfterCancel =
+      params.status === 'CANCELLED' &&
+      Boolean(periodEnd && periodEnd.getTime() > Date.now());
+
     await tx.subscription.update({
       where: { id: sub.id },
       data: {
@@ -143,21 +197,45 @@ export async function applyVerifiedSubscriptionOutcome(params: {
             ? new Date()
             : sub.currentPeriodStart,
         currentPeriodEnd: periodEnd,
-        ...(params.status === 'CANCELLED' ? { cancelledAt: new Date() } : {}),
+        cancelAtPeriodEnd: params.status === 'AUTHORIZED' ? false : stillValidAfterCancel,
+        ...(params.status === 'AUTHORIZED' ? { cancelledAt: null } : {}),
+        ...(params.status === 'CANCELLED' && !sub.cancelledAt ? { cancelledAt: new Date() } : {}),
         history: historyArr as Prisma.InputJsonValue,
       },
     });
 
-    // If subscription leaves active status, expire only SUBSCRIPTION enrollments
+    // Increment coupon redemption counter once when a discounted subscription becomes AUTHORIZED
+    if (params.status === 'AUTHORIZED' && sub.status !== 'AUTHORIZED') {
+      const couponEntry = historyArr.find(
+        (entry) =>
+          entry &&
+          typeof entry === 'object' &&
+          'couponId' in entry &&
+          typeof (entry as { couponId?: unknown }).couponId === 'string'
+      ) as { couponId?: string } | undefined;
+      if (couponEntry?.couponId) {
+        await tx.coupon
+          .update({
+            where: { id: couponEntry.couponId },
+            data: { redemptionsCount: { increment: 1 } },
+          })
+          .catch(() => {});
+      }
+    }
+
+    // If subscription leaves active status, preserve SUBSCRIPTION enrollments until periodEnd when cancelled
     if (
       params.status === 'CANCELLED' ||
       params.status === 'EXPIRED' ||
       params.status === 'PAYMENT_FAILED' ||
       params.status === 'PAUSED'
     ) {
-      const stillValid =
-        params.status === 'CANCELLED' && periodEnd && periodEnd.getTime() > Date.now();
-      if (!stillValid) {
+      if (stillValidAfterCancel && periodEnd) {
+        await tx.enrollment.updateMany({
+          where: { userId: sub.userId, accessType: 'SUBSCRIPTION', status: 'ACTIVE' },
+          data: { expiresAt: periodEnd },
+        });
+      } else {
         await tx.enrollment.updateMany({
           where: { userId: sub.userId, accessType: 'SUBSCRIPTION', status: 'ACTIVE' },
           data: { status: 'EXPIRED' },
@@ -166,5 +244,108 @@ export async function applyVerifiedSubscriptionOutcome(params: {
     }
 
     return { updated: true };
+  });
+}
+
+/**
+ * Records an individual recurring subscription charge (invoice / authorized payment)
+ * as its own Payment row linked to the Subscription so each installment can be
+ * inspected and refunded independently (full or partial) from /admin.
+ */
+export async function recordSubscriptionPayment(params: {
+  preapprovalId?: string | null;
+  externalReference?: string | null;
+  mpPaymentId: string;
+  invoiceId?: string | null;
+  amountCents: number;
+  currency?: string;
+  status: 'PENDING' | 'APPROVED' | 'REJECTED' | 'CANCELLED' | 'REFUNDED' | 'IN_PROCESS';
+  statusDetail?: string | null;
+  paidAt?: Date | null;
+  rawPayload: Record<string, unknown>;
+}): Promise<{ recorded: boolean; paymentId?: string }> {
+  return prisma.$transaction(async (tx) => {
+    const sub = await tx.subscription.findFirst({
+      where: {
+        OR: [
+          ...(params.preapprovalId ? [{ mpPreapprovalId: params.preapprovalId }] : []),
+          ...(params.externalReference
+            ? [{ mpExternalReference: params.externalReference }]
+            : []),
+        ],
+      },
+      include: { plan: true },
+    });
+
+    if (!sub) {
+      return { recorded: false };
+    }
+
+    const { couponId } = extractCouponFromHistory(sub.history);
+    const existing = await tx.payment.findUnique({
+      where: { mpPaymentId: params.mpPaymentId },
+    });
+
+    const baseAudit: Record<string, unknown> = {
+      ...params.rawPayload,
+      subscriptionPlanName: sub.plan.name,
+      billingInterval: sub.plan.billingInterval,
+    };
+
+    if (existing) {
+      const existingPayload =
+        existing.auditPayload &&
+        typeof existing.auditPayload === 'object' &&
+        !Array.isArray(existing.auditPayload)
+          ? (existing.auditPayload as Record<string, unknown>)
+          : {};
+      const mergedPayload: Record<string, unknown> = {
+        ...existingPayload,
+        ...baseAudit,
+        ...(existingPayload.refundedCents !== undefined
+          ? { refundedCents: existingPayload.refundedCents }
+          : {}),
+        ...(existingPayload.refunds !== undefined ? { refunds: existingPayload.refunds } : {}),
+      };
+
+      const nextStatus =
+        params.statusDetail === 'partially_refunded' && existing.status === 'APPROVED'
+          ? 'APPROVED'
+          : params.status;
+
+      await tx.payment.update({
+        where: { id: existing.id },
+        data: {
+          status: nextStatus,
+          statusDetail: params.statusDetail ?? existing.statusDetail,
+          ...(params.amountCents > 0 ? { amountCents: params.amountCents } : {}),
+          ...(nextStatus === 'APPROVED' && !existing.paidAt
+            ? { paidAt: params.paidAt ?? new Date() }
+            : {}),
+          auditPayload: mergedPayload as unknown as Prisma.InputJsonValue,
+        },
+      });
+      return { recorded: true, paymentId: existing.id };
+    }
+
+    const created = await tx.payment.create({
+      data: {
+        userId: sub.userId,
+        subscriptionId: sub.id,
+        couponId,
+        mpPaymentId: params.mpPaymentId,
+        mpPreferenceId: params.invoiceId ?? sub.mpPreapprovalId ?? null,
+        mpExternalReference: `subpay_${sub.id}_${params.mpPaymentId}`,
+        amountCents: params.amountCents,
+        currency: params.currency || sub.plan.currency || 'ARS',
+        status: params.status,
+        productType: 'SUBSCRIPTION_PAYMENT',
+        statusDetail: params.statusDetail ?? null,
+        paidAt: params.status === 'APPROVED' ? (params.paidAt ?? new Date()) : null,
+        auditPayload: baseAudit as unknown as Prisma.InputJsonValue,
+      },
+    });
+
+    return { recorded: true, paymentId: created.id };
   });
 }

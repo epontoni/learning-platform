@@ -1,5 +1,6 @@
 import type { UserRole } from '@prisma/client';
 import { prisma, isDatabaseConfigured } from '@/lib/db/prisma';
+import { getEffectiveSubscriptionWhere } from '@/lib/payments/access';
 import { getCurrentUser, type AuthenticatedUser } from './session';
 
 export function hasRole(user: Pick<AuthenticatedUser, 'role'> | null, allowed: UserRole[]): boolean {
@@ -151,11 +152,7 @@ export async function checkCourseAccess(
 
     if (course.accessMode === 'SUBSCRIPTION' || course.accessMode === 'FREE_OR_SUBSCRIPTION') {
       const activeSub = await prisma.subscription.findFirst({
-        where: {
-          userId: user.id,
-          status: 'AUTHORIZED',
-          OR: [{ currentPeriodEnd: null }, { currentPeriodEnd: { gt: now } }],
-        },
+        where: getEffectiveSubscriptionWhere(user.id, now),
         orderBy: { currentPeriodEnd: 'desc' },
       });
 

@@ -8,6 +8,7 @@ import {
   isMercadoPagoConfigured,
   createCheckoutOrder,
   calculateDiscountedAmount,
+  isCouponApplicableToTarget,
 } from '@/lib/payments/mercadopago';
 import { logAuditEvent } from '@/lib/security/audit';
 
@@ -87,10 +88,19 @@ export async function POST(req: Request) {
         !coupon.isActive ||
         (coupon.validFrom && coupon.validFrom > now) ||
         (coupon.validUntil && coupon.validUntil < now) ||
-        (coupon.maxRedemptions !== null && coupon.redemptionsCount >= coupon.maxRedemptions) ||
-        (coupon.applicableCourseId && coupon.applicableCourseId !== course.id)
+        (coupon.maxRedemptions !== null && coupon.redemptionsCount >= coupon.maxRedemptions)
       ) {
         return NextResponse.json({ error: 'El cupón ingresado no es válido o expiró.' }, { status: 400 });
+      }
+      const scopeCheck = isCouponApplicableToTarget(
+        { scope: coupon.scope, applicableCourseId: coupon.applicableCourseId },
+        { kind: 'COURSE', courseId: course.id }
+      );
+      if (!scopeCheck.valid) {
+        return NextResponse.json(
+          { error: scopeCheck.reason || 'El cupón ingresado no aplica a este curso.' },
+          { status: 400 }
+        );
       }
       finalAmountCents = calculateDiscountedAmount({
         baseAmountCents: course.priceCents,

@@ -1,6 +1,10 @@
 import { NextResponse } from 'next/server';
 import { prisma, isDatabaseConfigured } from '@/lib/db/prisma';
 import { requireRole, AuthError } from '@/lib/auth/permissions';
+import {
+  extractCouponFromHistory,
+  extractRefundSummary,
+} from '@/lib/payments/mercadopago';
 
 export async function GET() {
   let actor;
@@ -31,6 +35,7 @@ export async function GET() {
     progressRecords,
     exerciseAttempts,
     paymentsSummary,
+    subscriptionsList,
     activeSubscriptions,
     tutorUsage,
     autonomyLogs,
@@ -121,6 +126,23 @@ export async function GET() {
           include: {
             user: { select: { email: true, firstName: true, lastName: true } },
             course: { select: { title: true, slug: true } },
+            coupon: { select: { code: true, discountType: true, discountValue: true } },
+            subscription: {
+              select: {
+                id: true,
+                plan: { select: { name: true, billingInterval: true } },
+              },
+            },
+          },
+        })
+      : Promise.resolve([]),
+    isAdmin
+      ? prisma.subscription.findMany({
+          orderBy: { createdAt: 'desc' },
+          take: 100,
+          include: {
+            user: { select: { firstName: true, lastName: true, email: true } },
+            plan: { select: { name: true, billingInterval: true, priceCents: true } },
           },
         })
       : Promise.resolve([]),
@@ -164,10 +186,77 @@ export async function GET() {
     prisma.tutorConfig.findUnique({ where: { id: 'default' } }),
   ]);
 
+  const formattedPayments = isAdmin
+    ? paymentsSummary.map((p) => {
+        const { refundedCents, refunds } = extractRefundSummary(p.auditPayload);
+        const remainingCents =
+          p.status === 'REFUNDED' ? 0 : Math.max(0, p.amountCents - refundedCents);
+        const hasMpOrderId =
+          Boolean(
+            p.auditPayload &&
+              typeof p.auditPayload === 'object' &&
+              !Array.isArray(p.auditPayload) &&
+              typeof (p.auditPayload as Record<string, unknown>).mpOrderId === 'string' &&
+              ((p.auditPayload as Record<string, unknown>).mpOrderId as string).trim().length > 0
+          ) || Boolean(p.mpPreferenceId?.startsWith('ORD'));
+        const hasMpRef = Boolean(p.mpPaymentId || hasMpOrderId);
+        return {
+          id: p.id,
+          mpPaymentId: p.mpPaymentId,
+          amountCents: p.amountCents,
+          currency: p.currency,
+          status: p.status,
+          statusDetail: p.statusDetail,
+          productType: p.productType,
+          createdAt: p.createdAt,
+          paidAt: p.paidAt,
+          user: p.user,
+          course: p.course,
+          subscriptionPlan: p.subscription?.plan
+            ? {
+                name: p.subscription.plan.name,
+                billingInterval: p.subscription.plan.billingInterval,
+              }
+            : null,
+          coupon: p.coupon
+            ? {
+                code: p.coupon.code,
+                discountType: p.coupon.discountType,
+                discountValue: p.coupon.discountValue,
+              }
+            : null,
+          refundedCents,
+          remainingCents,
+          refundsCount: refunds.length,
+          canRefund: p.status === 'APPROVED' && remainingCents > 0 && hasMpRef,
+        };
+      })
+    : [];
+
+  const formattedSubscriptions = isAdmin
+    ? subscriptionsList.map((s) => {
+        const { couponCode } = extractCouponFromHistory(s.history);
+        return {
+          id: s.id,
+          userName: `${s.user.firstName} ${s.user.lastName}`.trim(),
+          userEmail: s.user.email,
+          planName: s.plan.name,
+          billingInterval: s.plan.billingInterval,
+          priceCents: s.plan.priceCents,
+          status: s.status,
+          currentPeriodStart: s.currentPeriodStart,
+          currentPeriodEnd: s.currentPeriodEnd,
+          cancelledAt: s.cancelledAt,
+          createdAt: s.createdAt,
+          couponCode,
+        };
+      })
+    : [];
+
   const approvedRevenueCents = isAdmin
-    ? paymentsSummary
+    ? formattedPayments
         .filter((p) => p.status === 'APPROVED')
-        .reduce((acc, p) => acc + p.amountCents, 0)
+        .reduce((acc, p) => acc + Math.max(0, p.amountCents - p.refundedCents), 0)
     : 0;
   const pendingPayments = isAdmin
     ? paymentsSummary.filter((p) => p.status === 'PENDING' || p.status === 'IN_PROCESS').length
@@ -369,7 +458,8 @@ export async function GET() {
     })),
     enrolledStudents,
     lessonFeedback,
-    payments: paymentsSummary,
+    payments: formattedPayments,
+    subscriptions: formattedSubscriptions,
     plans,
     coupons,
     users,

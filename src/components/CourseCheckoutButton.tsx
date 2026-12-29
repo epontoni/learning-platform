@@ -83,12 +83,13 @@ export function CourseCheckoutButton({
     setLoading(true);
     setError(null);
     try {
+      const codeToSend = couponInfo?.code || couponCode.trim() || undefined;
       const res = await fetch('/api/payments/checkout', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           courseSlug,
-          ...(couponInfo ? { couponCode: couponInfo.code } : {}),
+          ...(codeToSend ? { couponCode: codeToSend } : {}),
         }),
       });
       const data = await res.json();

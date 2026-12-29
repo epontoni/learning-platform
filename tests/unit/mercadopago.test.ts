@@ -6,6 +6,9 @@ import {
   mapMpPaymentStatus,
   mapMpPreapprovalStatus,
   calculateDiscountedAmount,
+  extractRefundSummary,
+  extractCouponFromHistory,
+  isCouponApplicableToTarget,
 } from '@/lib/payments/mercadopago';
 
 describe('Mercado Pago Security & Pricing', () => {
@@ -70,6 +73,7 @@ describe('Mercado Pago Security & Pricing', () => {
 
   it('maps Mercado Pago orders, payments, and subscription statuses deterministically', () => {
     expect(mapMpOrderStatus('processed', 'accredited')).toBe('APPROVED');
+    expect(mapMpOrderStatus('processed', 'partially_refunded')).toBe('APPROVED');
     expect(mapMpOrderStatus('processed', 'refunded')).toBe('REFUNDED');
     expect(mapMpOrderStatus('failed')).toBe('REJECTED');
     expect(mapMpOrderStatus('canceled')).toBe('CANCELLED');
@@ -98,5 +102,118 @@ describe('Mercado Pago Security & Pricing', () => {
         discountValue: 9000,
       })
     ).toBe(0);
+  });
+
+  it('extracts refund summaries and subscription coupon info safely', () => {
+    expect(extractRefundSummary(null)).toEqual({ refundedCents: 0, refunds: [] });
+    expect(extractRefundSummary({ foo: 'bar' })).toEqual({ refundedCents: 0, refunds: [] });
+    expect(
+      extractRefundSummary({
+        refundedCents: 25000,
+        refunds: [
+          {
+            id: 'ref-1',
+            amountCents: 25000,
+            at: '2026-12-29T00:00:00.000Z',
+            mode: 'PARTIAL',
+            reason: 'Ajuste',
+            providerRefundId: 'mp-ref-1',
+          },
+          { invalid: true },
+        ],
+      })
+    ).toEqual({
+      refundedCents: 25000,
+      refunds: [
+        {
+          id: 'ref-1',
+          amountCents: 25000,
+          at: '2026-12-29T00:00:00.000Z',
+          mode: 'PARTIAL',
+          reason: 'Ajuste',
+          providerRefundId: 'mp-ref-1',
+        },
+      ],
+    });
+
+    expect(extractCouponFromHistory([])).toEqual({ couponId: null, couponCode: null });
+    expect(
+      extractCouponFromHistory([
+        { at: '2026-12-29T00:00:00.000Z', to: 'PENDING', reason: 'user_checkout' },
+      ])
+    ).toEqual({ couponId: null, couponCode: null });
+    expect(
+      extractCouponFromHistory([
+        {
+          at: '2026-12-29T00:00:00.000Z',
+          to: 'PENDING',
+          couponId: 'cp-1',
+          couponCode: 'PROMO20',
+        },
+      ])
+    ).toEqual({ couponId: 'cp-1', couponCode: 'PROMO20' });
+  });
+
+  it('validates coupon scopes for courses and monthly/annual subscriptions', () => {
+    expect(
+      isCouponApplicableToTarget(
+        { scope: 'ALL', applicableCourseId: null },
+        { kind: 'COURSE', courseId: 'c1' }
+      ).valid
+    ).toBe(true);
+    expect(
+      isCouponApplicableToTarget(
+        { scope: 'ALL', applicableCourseId: null },
+        { kind: 'SUBSCRIPTION', billingInterval: 'MONTHLY' }
+      ).valid
+    ).toBe(true);
+    expect(
+      isCouponApplicableToTarget(
+        { scope: 'SUBSCRIPTION_MONTHLY', applicableCourseId: null },
+        { kind: 'SUBSCRIPTION', billingInterval: 'MONTHLY' }
+      ).valid
+    ).toBe(true);
+    expect(
+      isCouponApplicableToTarget(
+        { scope: 'SUBSCRIPTION_MONTHLY', applicableCourseId: null },
+        { kind: 'SUBSCRIPTION', billingInterval: 'ANNUAL' }
+      ).valid
+    ).toBe(false);
+    expect(
+      isCouponApplicableToTarget(
+        { scope: 'SUBSCRIPTION_ANNUAL', applicableCourseId: null },
+        { kind: 'SUBSCRIPTION', billingInterval: 'ANNUAL' }
+      ).valid
+    ).toBe(true);
+    expect(
+      isCouponApplicableToTarget(
+        { scope: 'SUBSCRIPTION_ANNUAL', applicableCourseId: null },
+        { kind: 'COURSE', courseId: 'c1' }
+      ).valid
+    ).toBe(false);
+    expect(
+      isCouponApplicableToTarget(
+        { scope: 'COURSE', applicableCourseId: null },
+        { kind: 'COURSE', courseId: 'c1' }
+      ).valid
+    ).toBe(true);
+    expect(
+      isCouponApplicableToTarget(
+        { scope: 'COURSE', applicableCourseId: null },
+        { kind: 'SUBSCRIPTION', billingInterval: 'MONTHLY' }
+      ).valid
+    ).toBe(false);
+    expect(
+      isCouponApplicableToTarget(
+        { scope: 'COURSE', applicableCourseId: 'c1' },
+        { kind: 'COURSE', courseId: 'c2' }
+      ).valid
+    ).toBe(false);
+    expect(
+      isCouponApplicableToTarget(
+        { scope: 'COURSE', applicableCourseId: 'c1' },
+        { kind: 'COURSE', courseId: 'c1' }
+      ).valid
+    ).toBe(true);
   });
 });

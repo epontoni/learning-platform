@@ -1,4 +1,5 @@
 import crypto from 'crypto';
+import type { Prisma } from '@prisma/client';
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { prisma, isDatabaseConfigured } from '@/lib/db/prisma';
@@ -7,10 +8,13 @@ import { verifySameOrigin } from '@/lib/security/csrf';
 import {
   isMercadoPagoConfigured,
   createMercadoPagoSubscription,
+  calculateDiscountedAmount,
+  isCouponApplicableToTarget,
 } from '@/lib/payments/mercadopago';
 
 const subSchema = z.object({
   planSlug: z.string().min(1),
+  couponCode: z.string().trim().max(40).optional(),
 });
 
 function formatMpSubscriptionError(err: unknown): { status: number; message: string } | null {
@@ -52,9 +56,9 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: 'Debés iniciar sesión.' }, { status: 401 });
   }
 
-  if (!isDatabaseConfigured() || !isMercadoPagoConfigured()) {
+  if (!isDatabaseConfigured()) {
     return NextResponse.json(
-      { error: 'Configuración de base de datos o Mercado Pago pendiente.' },
+      { error: 'Configuración de base de datos pendiente.' },
       { status: 503 }
     );
   }
@@ -79,6 +83,94 @@ export async function POST(req: Request) {
     );
   }
 
+  let finalAmountCents = plan.priceCents;
+  let couponId: string | null = null;
+  let appliedCouponCode: string | null = null;
+
+  if (parsed.data.couponCode) {
+    const coupon = await prisma.coupon.findUnique({
+      where: { code: parsed.data.couponCode.toUpperCase() },
+    });
+    const now = new Date();
+    if (
+      !coupon ||
+      !coupon.isActive ||
+      (coupon.validFrom && coupon.validFrom > now) ||
+      (coupon.validUntil && coupon.validUntil < now) ||
+      (coupon.maxRedemptions !== null && coupon.redemptionsCount >= coupon.maxRedemptions)
+    ) {
+      return NextResponse.json(
+        { error: 'El cupón ingresado no es válido, está agotado o expiró.' },
+        { status: 400 }
+      );
+    }
+    const scopeCheck = isCouponApplicableToTarget(
+      { scope: coupon.scope, applicableCourseId: coupon.applicableCourseId },
+      { kind: 'SUBSCRIPTION', billingInterval: plan.billingInterval }
+    );
+    if (!scopeCheck.valid) {
+      return NextResponse.json(
+        { error: scopeCheck.reason || 'El cupón ingresado no aplica a este plan.' },
+        { status: 400 }
+      );
+    }
+    finalAmountCents = calculateDiscountedAmount({
+      baseAmountCents: plan.priceCents,
+      discountType: coupon.discountType,
+      discountValue: coupon.discountValue,
+    });
+    couponId = coupon.id;
+    appliedCouponCode = coupon.code;
+  }
+
+  // 100% discount coupon activates subscription directly without going through Mercado Pago
+  if (finalAmountCents === 0 && couponId) {
+    const now = new Date();
+    const periodEnd = new Date(
+      now.getTime() + (plan.billingInterval === 'ANNUAL' ? 365 : 30) * 24 * 60 * 60 * 1000
+    );
+    const externalReference = `sub_promo_${plan.id}_${user.id}_${crypto.randomUUID()}`;
+
+    await prisma.$transaction([
+      prisma.subscription.create({
+        data: {
+          userId: user.id,
+          planId: plan.id,
+          mpExternalReference: externalReference,
+          status: 'AUTHORIZED',
+          currentPeriodStart: now,
+          currentPeriodEnd: periodEnd,
+          history: [
+            {
+              at: now.toISOString(),
+              to: 'AUTHORIZED',
+              reason: 'coupon_100_percent',
+              couponId,
+              couponCode: appliedCouponCode,
+            },
+          ] as Prisma.InputJsonValue,
+        },
+      }),
+      prisma.coupon.update({
+        where: { id: couponId },
+        data: { redemptionsCount: { increment: 1 } },
+      }),
+    ]);
+
+    return NextResponse.json({
+      ok: true,
+      freeActivated: true,
+      redirectUrl: '/dashboard',
+    });
+  }
+
+  if (!isMercadoPagoConfigured()) {
+    return NextResponse.json(
+      { error: 'Configuración de Mercado Pago pendiente.' },
+      { status: 503 }
+    );
+  }
+
   let subscriptionId: string | null = null;
 
   try {
@@ -89,15 +181,26 @@ export async function POST(req: Request) {
         planId: plan.id,
         mpExternalReference: externalReference,
         status: 'PENDING',
-        history: [{ at: new Date().toISOString(), to: 'PENDING', reason: 'user_checkout' }],
+        history: [
+          {
+            at: new Date().toISOString(),
+            to: 'PENDING',
+            reason: 'user_checkout',
+            ...(couponId ? { couponId, couponCode: appliedCouponCode } : {}),
+          },
+        ] as Prisma.InputJsonValue,
       },
     });
     subscriptionId = subscription.id;
 
+    const reason = appliedCouponCode
+      ? `Emanuel.P — ${plan.name} (Cupón ${appliedCouponCode})`
+      : `Emanuel.P — ${plan.name}`;
+
     const mp = await createMercadoPagoSubscription({
       externalReference,
-      reason: `Emanuel.P — ${plan.name}`,
-      amountCents: plan.priceCents,
+      reason,
+      amountCents: finalAmountCents,
       currency: plan.currency,
       billingInterval: plan.billingInterval,
       payerEmail: user.email,

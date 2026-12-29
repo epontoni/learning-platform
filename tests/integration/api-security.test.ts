@@ -41,6 +41,8 @@ import {
   PUT as adminCommercialPut,
   DELETE as adminCommercialDelete,
 } from '@/app/api/admin/commercial/route';
+import { POST as adminPaymentRefundPost } from '@/app/api/admin/payments/refund/route';
+import { POST as cancelSubscriptionPost } from '@/app/api/payments/subscriptions/[id]/cancel/route';
 import { POST as chatPost } from '@/app/api/chat/route';
 import { GET as paymentStatusGet } from '@/app/api/payments/status/route';
 import { POST as paymentCheckoutPost } from '@/app/api/payments/checkout/route';
@@ -177,6 +179,51 @@ describe('API Route Security & Proxy Integration Tests', () => {
       })
     );
     expect(commercialDeleteRes.status).toBe(401);
+
+    const refundUnauthRes = await adminPaymentRefundPost(
+      new Request('http://localhost:3000/api/admin/payments/refund', {
+        method: 'POST',
+        headers: sameOriginHeaders,
+        body: JSON.stringify({ paymentId: 'pay-1', mode: 'FULL' }),
+      })
+    );
+    expect(refundUnauthRes.status).toBe(401);
+
+    const refundCsrfRes = await adminPaymentRefundPost(
+      new Request('http://localhost:3000/api/admin/payments/refund', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          host: 'localhost:3000',
+          origin: 'https://evil-attacker.example',
+        },
+        body: JSON.stringify({ paymentId: 'pay-1', mode: 'FULL' }),
+      })
+    );
+    expect(refundCsrfRes.status).toBe(403);
+
+    const cancelCtx = { params: Promise.resolve({ id: 'sub-1' }) };
+    const cancelUnauthRes = await cancelSubscriptionPost(
+      new Request('http://localhost:3000/api/payments/subscriptions/sub-1/cancel', {
+        method: 'POST',
+        headers: sameOriginHeaders,
+      }),
+      cancelCtx
+    );
+    expect(cancelUnauthRes.status).toBe(401);
+
+    const cancelCsrfRes = await cancelSubscriptionPost(
+      new Request('http://localhost:3000/api/payments/subscriptions/sub-1/cancel', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          host: 'localhost:3000',
+          origin: 'https://evil-attacker.example',
+        },
+      }),
+      cancelCtx
+    );
+    expect(cancelCsrfRes.status).toBe(403);
 
     const videosGetRes = await adminVideosGet(
       new Request('http://localhost:3000/api/admin/videos?courseId=course-1')

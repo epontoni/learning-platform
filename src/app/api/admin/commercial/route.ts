@@ -5,9 +5,18 @@ import { requireRole, AuthError } from '@/lib/auth/permissions';
 import { verifySameOrigin } from '@/lib/security/csrf';
 import { logAuditEvent } from '@/lib/security/audit';
 
+const couponScopeEnum = z.enum([
+  'ALL',
+  'COURSE',
+  'SUBSCRIPTION_MONTHLY',
+  'SUBSCRIPTION_ANNUAL',
+]);
+
 const couponCreateSchema = z.object({
   code: z.string().trim().min(3, 'El código debe tener al menos 3 caracteres.').max(40),
   description: z.string().trim().max(200).optional().default(''),
+  scope: couponScopeEnum.optional().default('ALL'),
+  applicableCourseId: z.string().trim().min(1).nullable().optional(),
   discountType: z.enum(['PERCENTAGE', 'FIXED_AMOUNT']),
   discountValue: z.number().int().min(1, 'El descuento debe ser mayor a 0.'),
   maxRedemptions: z.number().int().min(1, 'El límite de usos debe ser al menos 1.').nullable().optional(),
@@ -17,6 +26,8 @@ const couponUpdateSchema = z.object({
   id: z.string().min(1),
   code: z.string().trim().min(3, 'El código debe tener al menos 3 caracteres.').max(40).optional(),
   description: z.string().trim().max(200).optional(),
+  scope: couponScopeEnum.optional(),
+  applicableCourseId: z.string().trim().min(1).nullable().optional(),
   discountType: z.enum(['PERCENTAGE', 'FIXED_AMOUNT']).optional(),
   discountValue: z.number().int().min(1, 'El descuento debe ser mayor a 0.').optional(),
   maxRedemptions: z.number().int().min(1, 'El límite de usos debe ser al menos 1.').nullable().optional(),
@@ -74,10 +85,16 @@ export async function POST(req: Request) {
     );
   }
 
+  const scope = parsed.data.scope ?? 'ALL';
+  const applicableCourseId =
+    scope === 'COURSE' ? (parsed.data.applicableCourseId ?? null) : null;
+
   const coupon = await prisma.coupon.create({
     data: {
       code: normalizedCode,
       description: parsed.data.description,
+      scope,
+      applicableCourseId,
       discountType: parsed.data.discountType,
       discountValue: parsed.data.discountValue,
       maxRedemptions: parsed.data.maxRedemptions ?? null,
@@ -92,6 +109,8 @@ export async function POST(req: Request) {
     entityId: coupon.id,
     metadata: {
       code: coupon.code,
+      scope: coupon.scope,
+      applicableCourseId: coupon.applicableCourseId,
       discountType: coupon.discountType,
       discountValue: coupon.discountValue,
       maxRedemptions: coupon.maxRedemptions,
@@ -198,11 +217,21 @@ export async function PUT(req: Request) {
     }
   }
 
+  const nextScope = parsed.data.scope ?? current.scope;
+  const nextApplicableCourseId =
+    nextScope === 'COURSE'
+      ? parsed.data.applicableCourseId !== undefined
+        ? parsed.data.applicableCourseId
+        : current.applicableCourseId
+      : null;
+
   const updated = await prisma.coupon.update({
     where: { id: current.id },
     data: {
       ...(nextCode !== undefined ? { code: nextCode } : {}),
       ...(parsed.data.description !== undefined ? { description: parsed.data.description } : {}),
+      scope: nextScope,
+      applicableCourseId: nextApplicableCourseId,
       ...(parsed.data.discountType !== undefined ? { discountType: parsed.data.discountType } : {}),
       ...(parsed.data.discountValue !== undefined ? { discountValue: parsed.data.discountValue } : {}),
       ...(parsed.data.maxRedemptions !== undefined ? { maxRedemptions: parsed.data.maxRedemptions } : {}),
@@ -217,6 +246,8 @@ export async function PUT(req: Request) {
     entityId: updated.id,
     metadata: {
       code: updated.code,
+      scope: updated.scope,
+      applicableCourseId: updated.applicableCourseId,
       discountType: updated.discountType,
       discountValue: updated.discountValue,
       maxRedemptions: updated.maxRedemptions,
