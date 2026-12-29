@@ -12,7 +12,7 @@ export default async function ExplorarPage() {
   const isSubscriber = Boolean(activeSub);
 
   return (
-    <div className="max-w-7xl mx-auto px-6 py-10 space-y-8">
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 sm:py-10 space-y-6 sm:space-y-8">
       <div className="space-y-2">
         <div className="flex flex-wrap items-center gap-2">
           <div className="inline-flex items-center space-x-2 text-[var(--accent)] bg-[var(--border)] px-3 py-1 rounded-full text-xs font-semibold">

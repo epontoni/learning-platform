@@ -452,13 +452,13 @@ export function ProtectedVideo({
           <div
             onClick={togglePlay}
             onContextMenu={(e) => e.preventDefault()}
-            className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-3 bg-slate-950/92 backdrop-blur-[2px] cursor-pointer px-6 text-center"
+            className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-3 bg-slate-950/92 backdrop-blur-[2px] cursor-pointer px-4 sm:px-6 text-center"
           >
-            <div className="w-16 h-16 rounded-full bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white flex items-center justify-center shadow-xl transition-transform hover:scale-105">
+            <div className="w-12 h-12 sm:w-16 sm:h-16 rounded-full bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white flex items-center justify-center shadow-xl transition-transform hover:scale-105">
               {playerState === 'ended' ? (
-                <RotateCcw className="h-7 w-7" />
+                <RotateCcw className="h-5 w-5 sm:h-7 sm:w-7" />
               ) : (
-                <Play className="h-7 w-7 ml-0.5" />
+                <Play className="h-5 w-5 sm:h-7 sm:w-7 ml-0.5" />
               )}
             </div>
             <div className="space-y-0.5 max-w-md">
@@ -513,14 +513,14 @@ export function ProtectedVideo({
           value={currentTime}
           onChange={handleSeek}
           aria-label="Progreso del video"
-          className="flex-1 min-w-[100px] accent-indigo-500 h-1.5 cursor-pointer"
+          className="order-first basis-full sm:order-none sm:basis-auto sm:flex-1 min-w-0 accent-indigo-500 h-1.5 cursor-pointer"
         />
 
         <select
           value={playbackRate}
           onChange={handleRateChange}
           aria-label="Velocidad de reproducción"
-          className="bg-slate-900 border border-white/20 rounded-md px-1.5 py-1 text-[11px] font-mono text-white"
+          className="ml-auto sm:ml-0 bg-slate-900 border border-white/20 rounded-md px-1.5 py-1 text-[11px] font-mono text-white"
         >
           <option value={0.75}>0.75x</option>
           <option value={1}>1x</option>

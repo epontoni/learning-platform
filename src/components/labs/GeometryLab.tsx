@@ -147,7 +147,7 @@ export function GeometryLab() {
   }, [curve, p, pitch, speed, v, yaw]);
 
   return (
-    <div className="bg-[var(--bg-secondary)] border border-[var(--glass-border)] rounded-2xl p-6 space-y-5">
+    <div className="bg-[var(--bg-secondary)] border border-[var(--glass-border)] rounded-2xl p-4 sm:p-6 space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-lg font-extrabold text-[var(--text-primary)]">

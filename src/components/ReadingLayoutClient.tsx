@@ -296,22 +296,22 @@ export function ReadingLayoutClient({
   return (
     <div className="flex-1 flex flex-col bg-[var(--bg-primary)]">
       {/* Mobile Top Bar */}
-      <div className="lg:hidden flex items-center justify-between px-4 py-3 bg-[var(--bg-secondary)] border-b border-[var(--glass-border)] sticky top-16 z-30">
+      <div className="lg:hidden flex items-center justify-between gap-2 px-3 sm:px-4 py-2.5 bg-[var(--bg-secondary)] border-b border-[var(--glass-border)] sticky top-14 sm:top-16 z-30">
         <button
           type="button"
           onClick={() => setSidebarDrawerOpen(true)}
-          className="p-2 border border-[var(--glass-border)] rounded-xl text-[var(--text-secondary)]"
+          className="p-2 border border-[var(--glass-border)] rounded-xl text-[var(--text-secondary)] shrink-0"
           aria-label="Abrir temario"
         >
           <Menu className="h-4 w-4" />
         </button>
         <span
           title={currentTopicTitle}
-          className="font-bold text-xs truncate max-w-[160px] text-[var(--text-primary)]"
+          className="font-bold text-xs flex-1 min-w-0 truncate text-center text-[var(--text-primary)]"
         >
           {currentTopicTitle}
         </span>
-        <div className="flex space-x-1 bg-[var(--bg-tertiary)] p-0.5 rounded-lg text-[10px] font-bold">
+        <div className="flex space-x-1 bg-[var(--bg-tertiary)] p-0.5 rounded-lg text-[10px] font-bold shrink-0">
           <button
             type="button"
             onClick={() => setMobileView('content')}
@@ -338,12 +338,12 @@ export function ReadingLayoutClient({
       </div>
 
       {/* Three-panel desktop layout (single content mount!) */}
-      <div className="flex-1 flex flex-row min-h-[calc(100vh-4rem)]">
+      <div className="flex-1 flex flex-row min-h-[calc(100dvh-3.5rem)] sm:min-h-[calc(100dvh-4rem)]">
         {/* Panel 1: Syllabus Sidebar (Desktop) */}
         {showLeftPanel && (
           <>
             <aside
-              className="hidden lg:flex flex-col border-r border-[var(--glass-border)] bg-[var(--bg-secondary)] shrink-0 sticky top-16 h-[calc(100vh-4rem)]"
+              className="hidden lg:flex flex-col border-r border-[var(--glass-border)] bg-[var(--bg-secondary)] shrink-0 sticky top-16 h-[calc(100dvh-4rem)]"
               style={{ width: `${leftWidth}px` }}
             >
               <div className="px-4 py-3 border-b border-[var(--glass-border)] flex items-center justify-between">
@@ -376,7 +376,7 @@ export function ReadingLayoutClient({
 
         {/* Panel 2: Academic Content + Exercises (mounted EXACTLY ONCE) */}
         <main
-          className={`flex-1 min-w-0 p-4 sm:p-6 md:p-8 lg:p-10 space-y-6 ${
+          className={`flex-1 min-w-0 p-3 sm:p-6 md:p-8 lg:p-10 space-y-5 sm:space-y-6 ${
             mobileView === 'chat' ? 'hidden lg:block' : 'block'
           }`}
         >
@@ -455,13 +455,13 @@ export function ReadingLayoutClient({
             </div>
 
             {/* Single MDX Content Container */}
-            <div className="bg-[var(--bg-secondary)] border border-[var(--glass-border)] p-6 md:p-8 rounded-2xl shadow-sm overflow-x-hidden">
+            <div className="bg-[var(--bg-secondary)] border border-[var(--glass-border)] p-4 sm:p-6 md:p-8 rounded-2xl shadow-sm overflow-x-hidden">
               {children}
             </div>
 
             {/* Resources Section */}
             {resources && resources.length > 0 && (
-              <div className="bg-[var(--bg-secondary)] border border-[var(--glass-border)] p-6 rounded-2xl shadow-sm">
+              <div className="bg-[var(--bg-secondary)] border border-[var(--glass-border)] p-4 sm:p-6 rounded-2xl shadow-sm">
                 <h3 className="text-xs font-bold text-[var(--text-primary)] mb-3 flex items-center space-x-2">
                   <FileText className="h-4 w-4 text-[var(--accent)]" />
                   <span>Recursos Adicionales</span>
@@ -491,7 +491,7 @@ export function ReadingLayoutClient({
             )}
 
             {/* Feedback, Complete & Prev/Next Navigation Footer */}
-            <div className="bg-[var(--bg-secondary)] border border-[var(--glass-border)] p-5 rounded-2xl shadow-sm space-y-4">
+            <div className="bg-[var(--bg-secondary)] border border-[var(--glass-border)] p-4 sm:p-5 rounded-2xl shadow-sm space-y-4">
               <div className="flex flex-col sm:flex-row gap-4 justify-between items-center">
                 <div className="flex flex-wrap items-center justify-center sm:justify-start gap-3">
                   <span className="text-xs font-semibold text-[var(--text-muted)]">
@@ -555,7 +555,7 @@ export function ReadingLayoutClient({
               </div>
 
               {(prevTopic || nextTopic) && (
-                <div className="pt-4 border-t border-[var(--glass-border)] flex items-center justify-between gap-3">
+                <div className="pt-4 border-t border-[var(--glass-border)] flex flex-wrap items-center justify-between gap-3">
                   {prevTopic ? (
                     <Link
                       href={`/cursos/${course.id}/${prevTopic.unitId}/${prevTopic.id}`}
@@ -583,24 +583,30 @@ export function ReadingLayoutClient({
         </main>
 
         {/* Panel 3: Contextual AI Tutor (Desktop resizable OR Mobile tab) */}
-        {showRightPanel && (
+        {(showRightPanel || mobileView === 'chat') && (
           <>
-            <div
-              role="separator"
-              aria-orientation="vertical"
-              onMouseDown={() => {
-                dragRef.current = 'right';
-                document.body.style.cursor = 'col-resize';
-              }}
-              className="hidden lg:block w-1 cursor-col-resize hover:bg-[var(--accent)]/40 transition-colors shrink-0"
-            />
+            {showRightPanel && (
+              <div
+                role="separator"
+                aria-orientation="vertical"
+                onMouseDown={() => {
+                  dragRef.current = 'right';
+                  document.body.style.cursor = 'col-resize';
+                }}
+                className="hidden lg:block w-1 cursor-col-resize hover:bg-[var(--accent)]/40 transition-colors shrink-0"
+              />
+            )}
             <aside
               className={`${
                 mobileView === 'chat'
-                  ? 'flex fixed inset-x-0 bottom-0 top-[118px] z-20 p-3 bg-[var(--bg-primary)]'
-                  : 'hidden lg:flex'
-              } flex-col border-l border-[var(--glass-border)] bg-[var(--bg-secondary)] shrink-0 lg:sticky lg:top-16 lg:h-[calc(100vh-4rem)]`}
-              style={{ width: mobileView === 'chat' ? '100%' : `${rightWidth}px` }}
+                  ? 'flex w-full h-[calc(100dvh-6.75rem)] sm:h-[calc(100dvh-7.25rem)] p-2 sm:p-3 bg-[var(--bg-primary)]'
+                  : 'hidden'
+              } ${
+                showRightPanel
+                  ? 'lg:flex lg:p-0 lg:bg-[var(--bg-secondary)] lg:border-l lg:border-[var(--glass-border)] lg:sticky lg:top-16 lg:h-[calc(100dvh-4rem)] lg:w-[var(--right-panel-w)]'
+                  : 'lg:hidden'
+              } flex-col shrink-0`}
+              style={{ ['--right-panel-w' as string]: `${rightWidth}px` } as React.CSSProperties}
             >
               <div className="hidden lg:flex px-4 py-2.5 border-b border-[var(--glass-border)] items-center justify-between">
                 <span className="text-xs font-extrabold text-[var(--text-primary)] flex items-center gap-1.5">
@@ -616,7 +622,7 @@ export function ReadingLayoutClient({
                   <PanelRightClose className="h-4 w-4" />
                 </button>
               </div>
-              <div className="flex-1 min-h-0 overflow-hidden">
+              <div className="flex-1 min-h-0 overflow-hidden rounded-2xl border border-[var(--glass-border)] lg:rounded-none lg:border-0">
                 <AITutorPanel contextContent={rawContent} />
               </div>
             </aside>
@@ -649,33 +655,33 @@ export function ReadingLayoutClient({
 
       {/* Resource Preview Modal */}
       {activePreviewResource && (
-        <div className="fixed inset-0 bg-slate-950/65 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-[var(--bg-secondary)] border border-[var(--glass-border)] rounded-3xl w-full max-w-4xl max-h-[90vh] overflow-hidden flex flex-col shadow-2xl">
-            <div className="flex justify-between items-center px-6 py-4 border-b border-[var(--glass-border)]">
-              <div className="flex items-center space-x-2">
-                <div className="p-1.5 bg-[var(--border)] text-[var(--accent)] rounded-lg">
+        <div className="fixed inset-0 bg-slate-950/65 backdrop-blur-sm z-50 flex items-center justify-center p-2 sm:p-4">
+          <div className="bg-[var(--bg-secondary)] border border-[var(--glass-border)] rounded-2xl sm:rounded-3xl w-full max-w-4xl max-h-[90dvh] overflow-hidden flex flex-col shadow-2xl">
+            <div className="flex justify-between items-center px-4 sm:px-6 py-3 sm:py-4 border-b border-[var(--glass-border)]">
+              <div className="flex items-center space-x-2 min-w-0">
+                <div className="p-1.5 bg-[var(--border)] text-[var(--accent)] rounded-lg shrink-0">
                   {getResourceIcon(activePreviewResource.type)}
                 </div>
-                <span className="font-extrabold text-sm text-[var(--text-primary)]">
+                <span className="font-extrabold text-sm text-[var(--text-primary)] truncate">
                   {activePreviewResource.title}
                 </span>
               </div>
               <button
                 type="button"
                 onClick={() => setActivePreviewResource(null)}
-                className="p-1.5 border border-[var(--glass-border)] rounded-xl hover:bg-[var(--bg-tertiary)] text-[var(--text-muted)]"
+                className="p-1.5 border border-[var(--glass-border)] rounded-xl hover:bg-[var(--bg-tertiary)] text-[var(--text-muted)] shrink-0"
                 aria-label="Cerrar vista previa"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <div className="flex-1 overflow-auto p-6 flex items-center justify-center bg-[var(--bg-primary)]/40">
+            <div className="flex-1 overflow-auto p-3 sm:p-6 flex items-center justify-center bg-[var(--bg-primary)]/40">
               {activePreviewResource.type === 'image' && (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img
                   src={activePreviewResource.url}
                   alt={activePreviewResource.title}
-                  className="max-h-[70vh] w-auto object-contain rounded-xl shadow-md"
+                  className="max-h-[65dvh] sm:max-h-[70vh] w-auto object-contain rounded-xl shadow-md"
                 />
               )}
               {(activePreviewResource.type === 'pdf' ||
@@ -683,7 +689,7 @@ export function ReadingLayoutClient({
                 <iframe
                   src={activePreviewResource.url}
                   title={activePreviewResource.title}
-                  className="w-full h-[70vh] rounded-xl border border-[var(--glass-border)] bg-white"
+                  className="w-full h-[65dvh] sm:h-[70vh] rounded-xl border border-[var(--glass-border)] bg-white"
                   allowFullScreen
                 />
               )}

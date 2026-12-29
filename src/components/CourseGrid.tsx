@@ -106,7 +106,7 @@ export function CourseGrid({
       )}
 
       {showFilters && (
-        <div className="bg-[var(--bg-secondary)] border border-[var(--glass-border)] p-5 rounded-2xl flex flex-col lg:flex-row gap-4 items-start lg:items-center justify-between shadow-sm">
+        <div className="bg-[var(--bg-secondary)] border border-[var(--glass-border)] p-4 sm:p-5 rounded-2xl flex flex-col lg:flex-row gap-4 items-start lg:items-center justify-between shadow-sm">
           <div className="relative w-full lg:max-w-sm">
             <Search className="absolute left-3 top-3 h-4 w-4 text-[var(--text-muted)]" />
             <input
@@ -195,7 +195,7 @@ export function CourseGrid({
             return (
               <div
                 key={slug}
-                className="group bg-[var(--bg-secondary)] border border-[var(--glass-border)] rounded-2xl p-6 flex flex-col justify-between hover:shadow-md hover:border-[var(--accent)]/30 transition-all duration-300 relative overflow-hidden"
+                className="group bg-[var(--bg-secondary)] border border-[var(--glass-border)] rounded-2xl p-4 sm:p-6 flex flex-col justify-between hover:shadow-md hover:border-[var(--accent)]/30 transition-all duration-300 relative overflow-hidden"
               >
                 <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-transparent via-[var(--accent)]/10 to-transparent" />
 
@@ -248,7 +248,7 @@ export function CourseGrid({
                   {course.description}
                 </p>
 
-                <div className="flex items-center justify-between border-t border-[var(--glass-border)] pt-4 mt-auto gap-2">
+                <div className="flex flex-wrap items-center justify-between border-t border-[var(--glass-border)] pt-4 mt-auto gap-2">
                   <div className="flex items-center gap-2 flex-wrap">
                     <span className="text-[10px] font-semibold bg-[var(--bg-tertiary)] px-2 py-1 rounded-md text-[var(--text-secondary)]">
                       {total} {total === 1 ? 'lección' : 'lecciones'}

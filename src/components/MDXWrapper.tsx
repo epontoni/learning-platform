@@ -2,6 +2,7 @@ import { MDXRemote } from 'next-mdx-remote/rsc';
 import remarkMath from 'remark-math';
 import rehypeKatex from 'rehype-katex';
 import React from 'react';
+import { normalizeMdxDisplayMath } from '@/lib/content/mdx-math';
 import { QuizMultipleChoice } from '@/components/QuizMultipleChoice';
 import { SemanticEval } from '@/components/SemanticEval';
 import { GeoGebra } from '@/components/GeoGebra';
@@ -95,7 +96,7 @@ const components = {
   ),
   code: (props: React.ComponentPropsWithoutRef<'code'>) => (
     <code
-      className="bg-[var(--bg-tertiary)] px-1.5 py-0.5 rounded font-mono text-sm text-[var(--accent)]"
+      className="bg-[var(--bg-tertiary)] px-1.5 py-0.5 rounded font-mono text-sm text-[var(--accent)] break-words"
       {...props}
     />
   ),
@@ -118,7 +119,7 @@ const components = {
     <hr className="border-[var(--glass-border)] my-8" {...props} />
   ),
   table: (props: React.ComponentPropsWithoutRef<'table'>) => (
-    <div className="overflow-x-auto my-6">
+    <div className="w-full max-w-full overflow-x-auto my-6">
       <table className="w-full text-left border-collapse text-sm" {...props} />
     </div>
   ),
@@ -149,10 +150,11 @@ const components = {
 };
 
 export async function MDXWrapper({ source }: MDXWrapperProps) {
+  const normalizedSource = normalizeMdxDisplayMath(source);
   return (
     <div className="prose dark:prose-invert max-w-none min-w-0">
       <MDXRemote
-        source={source}
+        source={normalizedSource}
         options={{
           parseFrontmatter: true,
           blockJS: false,

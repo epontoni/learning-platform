@@ -216,7 +216,7 @@ export default async function DashboardPage() {
   const certByCourseId = new Map(certificates.map((c) => [c.courseId, c]));
 
   return (
-    <div className="max-w-7xl mx-auto px-6 py-10 space-y-10">
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 sm:py-10 space-y-8 sm:space-y-10">
       {/* Header */}
       <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
         <div className="space-y-1">
@@ -289,27 +289,27 @@ export default async function DashboardPage() {
       )}
 
       {/* KPI Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-[var(--bg-secondary)] border border-[var(--glass-border)] rounded-2xl p-5">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        <div className="bg-[var(--bg-secondary)] border border-[var(--glass-border)] rounded-2xl p-4 sm:p-5">
           <BookOpen className="h-5 w-5 text-[var(--accent)] mb-2" />
-          <div className="text-2xl font-extrabold text-[var(--text-primary)]">{enrollments.length}</div>
+          <div className="text-xl sm:text-2xl font-extrabold text-[var(--text-primary)]">{enrollments.length}</div>
           <div className="text-xs text-[var(--text-muted)]">
             Cursos activos {purchasedCourses.length > 0 ? `(${purchasedCourses.length} comprado${purchasedCourses.length === 1 ? '' : 's'})` : ''}
           </div>
         </div>
-        <div className="bg-[var(--bg-secondary)] border border-[var(--glass-border)] rounded-2xl p-5">
+        <div className="bg-[var(--bg-secondary)] border border-[var(--glass-border)] rounded-2xl p-4 sm:p-5">
           <CheckCircle2 className="h-5 w-5 text-emerald-500 mb-2" />
-          <div className="text-2xl font-extrabold text-[var(--text-primary)]">{totalCompletedCount}</div>
+          <div className="text-xl sm:text-2xl font-extrabold text-[var(--text-primary)]">{totalCompletedCount}</div>
           <div className="text-xs text-[var(--text-muted)]">Lecciones completadas</div>
         </div>
-        <div className="bg-[var(--bg-secondary)] border border-[var(--glass-border)] rounded-2xl p-5">
+        <div className="bg-[var(--bg-secondary)] border border-[var(--glass-border)] rounded-2xl p-4 sm:p-5">
           <Award className="h-5 w-5 text-amber-500 mb-2" />
-          <div className="text-2xl font-extrabold text-[var(--text-primary)]">{certificates.length}</div>
+          <div className="text-xl sm:text-2xl font-extrabold text-[var(--text-primary)]">{certificates.length}</div>
           <div className="text-xs text-[var(--text-muted)]">Certificados obtenidos</div>
         </div>
-        <div className="bg-[var(--bg-secondary)] border border-[var(--glass-border)] rounded-2xl p-5">
+        <div className="bg-[var(--bg-secondary)] border border-[var(--glass-border)] rounded-2xl p-4 sm:p-5">
           <Sparkles className="h-5 w-5 text-violet-500 mb-2" />
-          <div className="text-2xl font-extrabold text-[var(--text-primary)]">
+          <div className="text-xl sm:text-2xl font-extrabold text-[var(--text-primary)]">
             {competencies.filter((c) => c.masteryScore >= 75).length}
           </div>
           <div className="text-xs text-[var(--text-muted)]">Competencias dominadas</div>
@@ -437,7 +437,7 @@ export default async function DashboardPage() {
                     {new Date(cert.issuedAt).toLocaleDateString('es-AR')}
                   </p>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <a
                     href={`/api/certificates/${cert.id}/download`}
                     className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-white text-xs font-extrabold transition-all"

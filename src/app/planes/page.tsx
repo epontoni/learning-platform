@@ -26,7 +26,7 @@ export default async function PlanesPage() {
   if (isDatabaseConfigured()) {
     try {
       const [dbPlans, tutorCfg] = await Promise.all([
-        prisma.plan.findMany({ orderBy: { billingInterval: 'asc' } }),
+        prisma.plan.findMany({ orderBy: [{ billingInterval: 'asc' }, { priceCents: 'asc' }] }),
         prisma.tutorConfig.findUnique({ where: { id: 'default' } }),
       ]);
       if (tutorCfg?.defaultDailyTokenLimit) {
@@ -57,7 +57,7 @@ export default async function PlanesPage() {
     }).format(cents / 100);
 
   return (
-    <div className="max-w-5xl mx-auto px-6 py-12 space-y-10">
+    <div className={`${plans.length >= 3 ? 'max-w-6xl' : 'max-w-5xl'} mx-auto px-4 sm:px-6 py-8 sm:py-12 space-y-8 sm:space-y-10`}>
       <div className="text-center space-y-3 max-w-2xl mx-auto">
         <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[var(--border)] text-[var(--accent)] text-xs font-bold">
           <Sparkles className="h-3.5 w-3.5" />
@@ -108,12 +108,22 @@ export default async function PlanesPage() {
           </p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div
+          className={
+            plans.length === 1
+              ? 'grid grid-cols-1 max-w-lg mx-auto gap-6'
+              : plans.length === 2
+                ? 'grid grid-cols-1 md:grid-cols-2 gap-6'
+                : 'grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6'
+          }
+        >
           {plans.map((plan) => {
             const enabled = plan.isActive && plan.priceCents > 0;
             const isAnnual = plan.billingInterval === 'ANNUAL';
             const monthlyEquivalentCents = isAnnual ? Math.round(plan.priceCents / 12) : plan.priceCents;
-            const monthlyPlan = plans.find((p) => p.billingInterval === 'MONTHLY' && p.priceCents > 0);
+            const monthlyPlan = plans
+              .filter((p) => p.billingInterval === 'MONTHLY' && p.isActive && p.priceCents > 0)
+              .sort((a, b) => a.priceCents - b.priceCents)[0];
             const annualSavingsCents =
               isAnnual && monthlyPlan ? monthlyPlan.priceCents * 12 - plan.priceCents : 0;
             const annualSavingsPct =
@@ -124,7 +134,7 @@ export default async function PlanesPage() {
             return (
               <div
                 key={plan.id}
-                className={`bg-[var(--bg-secondary)] rounded-3xl p-8 flex flex-col justify-between space-y-6 border ${
+                className={`bg-[var(--bg-secondary)] rounded-3xl p-5 sm:p-8 flex flex-col justify-between space-y-6 border ${
                   isCurrentPlan
                     ? 'border-amber-500 shadow-lg shadow-amber-500/10'
                     : isAnnual

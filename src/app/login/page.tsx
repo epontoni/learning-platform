@@ -72,8 +72,8 @@ function LoginFormInner() {
   };
 
   return (
-    <div className="max-w-md mx-auto w-full px-6 py-12">
-      <div className="bg-[var(--bg-secondary)] border border-[var(--glass-border)] rounded-3xl p-8 shadow-sm space-y-6">
+    <div className="max-w-md mx-auto w-full px-4 sm:px-6 py-8 sm:py-12">
+      <div className="bg-[var(--bg-secondary)] border border-[var(--glass-border)] rounded-3xl p-5 sm:p-8 shadow-sm space-y-6">
         <div className="space-y-2 text-center">
           <div className="inline-flex p-3 rounded-2xl bg-[var(--border)] text-[var(--accent)]">
             <LogIn className="h-6 w-6" />

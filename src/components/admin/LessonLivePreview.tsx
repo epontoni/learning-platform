@@ -8,6 +8,7 @@ import { SemanticEval } from '@/components/SemanticEval';
 import { GeoGebra } from '@/components/GeoGebra';
 import { ProtectedVideo } from '@/components/ProtectedVideo';
 import { extractYouTubeId } from '@/lib/media/youtube';
+import { normalizeMdxDisplayMath } from '@/lib/content/mdx-math';
 import Mermaid from '@/components/Mermaid';
 import {
   DidacticBlock,
@@ -806,7 +807,11 @@ function renderRichBlock(source: string, keyPrefix: string): React.ReactNode[] {
 }
 
 export function LessonLivePreview({ source, courseSlug = 'preview' }: LessonLivePreviewProps) {
-  const renderedNodes = React.useMemo(() => renderRichBlock(source, 'root'), [source]);
+  const normalizedSource = React.useMemo(() => normalizeMdxDisplayMath(source), [source]);
+  const renderedNodes = React.useMemo(
+    () => renderRichBlock(normalizedSource, 'root'),
+    [normalizedSource]
+  );
 
   return (
     <MDXContextProvider courseId={courseSlug} unitId="preview" topicId="preview" content={source}>

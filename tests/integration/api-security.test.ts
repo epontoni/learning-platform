@@ -41,6 +41,12 @@ import {
   PUT as adminCommercialPut,
   DELETE as adminCommercialDelete,
 } from '@/app/api/admin/commercial/route';
+import {
+  POST as adminPlansPost,
+  PATCH as adminPlansPatch,
+  DELETE as adminPlansDelete,
+} from '@/app/api/admin/plans/route';
+import { POST as adminAiAssistantPost } from '@/app/api/admin/ai-assistant/route';
 import { POST as adminPaymentRefundPost } from '@/app/api/admin/payments/refund/route';
 import { POST as cancelSubscriptionPost } from '@/app/api/payments/subscriptions/[id]/cancel/route';
 import {
@@ -191,6 +197,117 @@ describe('API Route Security & Proxy Integration Tests', () => {
       })
     );
     expect(commercialDeleteRes.status).toBe(401);
+
+    const crossOriginHeaders = {
+      'Content-Type': 'application/json',
+      host: 'localhost:3000',
+      origin: 'https://evil-attacker.example',
+    };
+    expect(
+      (
+        await adminPlansPost(
+          new Request('http://localhost:3000/api/admin/plans', {
+            method: 'POST',
+            headers: sameOriginHeaders,
+            body: JSON.stringify({
+              name: 'Plan Pro',
+              billingInterval: 'MONTHLY',
+              priceCents: 1000000,
+              dailyAiTokenLimit: 250000,
+            }),
+          })
+        )
+      ).status
+    ).toBe(401);
+    expect(
+      (
+        await adminPlansPatch(
+          new Request('http://localhost:3000/api/admin/plans', {
+            method: 'PATCH',
+            headers: sameOriginHeaders,
+            body: JSON.stringify({ id: 'plan-1', name: 'Plan Editado' }),
+          })
+        )
+      ).status
+    ).toBe(401);
+    expect(
+      (
+        await adminPlansDelete(
+          new Request('http://localhost:3000/api/admin/plans?id=plan-1', {
+            method: 'DELETE',
+            headers: sameOriginHeaders,
+          })
+        )
+      ).status
+    ).toBe(401);
+    expect(
+      (
+        await adminPlansPost(
+          new Request('http://localhost:3000/api/admin/plans', {
+            method: 'POST',
+            headers: crossOriginHeaders,
+            body: JSON.stringify({
+              name: 'Plan Evil',
+              billingInterval: 'MONTHLY',
+              priceCents: 1000,
+              dailyAiTokenLimit: 1000,
+            }),
+          })
+        )
+      ).status
+    ).toBe(403);
+    expect(
+      (
+        await adminPlansPatch(
+          new Request('http://localhost:3000/api/admin/plans', {
+            method: 'PATCH',
+            headers: crossOriginHeaders,
+            body: JSON.stringify({ id: 'plan-1', isActive: false }),
+          })
+        )
+      ).status
+    ).toBe(403);
+    expect(
+      (
+        await adminPlansDelete(
+          new Request('http://localhost:3000/api/admin/plans?id=plan-1', {
+            method: 'DELETE',
+            headers: crossOriginHeaders,
+          })
+        )
+      ).status
+    ).toBe(403);
+
+    expect(
+      (
+        await adminAiAssistantPost(
+          new Request('http://localhost:3000/api/admin/ai-assistant', {
+            method: 'POST',
+            headers: sameOriginHeaders,
+            body: JSON.stringify({
+              courseId: 'course-1',
+              mode: 'format_latex',
+              sourceText: 'f(x) <= M',
+            }),
+          })
+        )
+      ).status
+    ).toBe(401);
+    expect(
+      (
+        await adminAiAssistantPost(
+          new Request('http://localhost:3000/api/admin/ai-assistant', {
+            method: 'POST',
+            headers: crossOriginHeaders,
+            body: JSON.stringify({
+              courseId: 'course-1',
+              mode: 'format_latex',
+              sourceText: 'f(x) <= M',
+            }),
+          })
+        )
+      ).status
+    ).toBe(403);
 
     const refundUnauthRes = await adminPaymentRefundPost(
       new Request('http://localhost:3000/api/admin/payments/refund', {

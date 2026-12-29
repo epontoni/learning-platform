@@ -25,6 +25,7 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import { LessonLivePreview } from '@/components/admin/LessonLivePreview';
+import { LessonAiAssistant } from '@/components/admin/LessonAiAssistant';
 
 interface StructureLesson {
   id: string;
@@ -179,6 +180,7 @@ export function CourseStructureManager({
 
   const [editingLesson, setEditingLesson] = React.useState<StructureLesson | null>(null);
   const [showLivePreview, setShowLivePreview] = React.useState(true);
+  const [showAiAssistant, setShowAiAssistant] = React.useState(false);
   const [showVideoBox, setShowVideoBox] = React.useState(false);
   const [courseVideos, setCourseVideos] = React.useState<CourseVideoItem[]>([]);
   const [videoTitleInput, setVideoTitleInput] = React.useState('');
@@ -265,6 +267,36 @@ export function CourseStructureManager({
     requestAnimationFrame(() => {
       el.focus();
       const pos = start + snippet.length;
+      el.setSelectionRange(pos, pos);
+    });
+  };
+
+  const getSelectedLessonText = (): string => {
+    const el = textareaRef.current;
+    if (!el || !editingLesson) return '';
+    return editingLesson.rawContent.slice(el.selectionStart, el.selectionEnd);
+  };
+
+  const replaceSelectionInLesson = (replacement: string) => {
+    if (!editingLesson) return;
+    const el = textareaRef.current;
+    const current = editingLesson.rawContent;
+    if (!el) {
+      setEditingLesson({ ...editingLesson, rawContent: current + '\n' + replacement });
+      return;
+    }
+    const start = el.selectionStart;
+    const end = el.selectionEnd;
+    const next = current.slice(0, start) + replacement + current.slice(end);
+    setEditingLesson({ ...editingLesson, rawContent: next });
+    setNotice(
+      end > start
+        ? 'Selección reemplazada con el texto de la IA.'
+        : 'Texto de la IA insertado en la posición del cursor.'
+    );
+    requestAnimationFrame(() => {
+      el.focus();
+      const pos = start + replacement.length;
       el.setSelectionRange(pos, pos);
     });
   };
@@ -576,7 +608,7 @@ export function CourseStructureManager({
   };
 
   return (
-    <div className="bg-[var(--bg-secondary)] border border-[var(--accent)]/40 rounded-3xl p-6 space-y-6">
+    <div className="bg-[var(--bg-secondary)] border border-[var(--accent)]/40 rounded-2xl sm:rounded-3xl p-4 sm:p-6 space-y-6">
       <div className="flex items-start justify-between gap-4 border-b border-[var(--glass-border)] pb-4">
         <div>
           <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--accent)]">
@@ -593,14 +625,28 @@ export function CourseStructureManager({
             </p>
           )}
         </div>
-        <button
-          type="button"
-          onClick={onClose}
-          className="p-2 rounded-xl border border-[var(--glass-border)] hover:bg-[var(--bg-tertiary)]"
-          aria-label="Cerrar editor de temario"
-        >
-          <X className="h-4 w-4" />
-        </button>
+        <div className="flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={() => setShowAiAssistant((v) => !v)}
+            className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border text-xs font-bold transition-colors ${
+              showAiAssistant
+                ? 'bg-violet-600 text-white border-violet-600'
+                : 'border-violet-500/40 bg-violet-500/10 text-violet-700 dark:text-violet-300 hover:bg-violet-500/20'
+            }`}
+          >
+            <Sparkles className="h-3.5 w-3.5" />
+            Asistente IA
+          </button>
+          <button
+            type="button"
+            onClick={onClose}
+            className="p-2 rounded-xl border border-[var(--glass-border)] hover:bg-[var(--bg-tertiary)]"
+            aria-label="Cerrar editor de temario"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
       </div>
 
       {error && (
@@ -662,7 +708,7 @@ export function CourseStructureManager({
                 placeholder="Correo del docente o admin colaborador..."
                 value={authorEmail}
                 onChange={(e) => setAuthorEmail(e.target.value)}
-                className="flex-1 min-w-[220px] px-3 py-1.5 rounded-xl border border-[var(--glass-border)] bg-[var(--bg-secondary)] text-xs"
+                className="w-full sm:w-auto flex-1 min-w-0 sm:min-w-[220px] px-3 py-1.5 rounded-xl border border-[var(--glass-border)] bg-[var(--bg-secondary)] text-xs"
               />
               <datalist id={`candidates-${courseId}`}>
                 {candidates.map((c) => (
@@ -682,12 +728,34 @@ export function CourseStructureManager({
             </form>
           </div>
 
+          {/* Standalone AI Assistant (when no lesson is open) */}
+          {showAiAssistant && !editingLesson && (
+            <LessonAiAssistant
+              courseId={courseId}
+              courseTitle={course?.title}
+              hasActiveLesson={false}
+              onClose={() => setShowAiAssistant(false)}
+            />
+          )}
+
           {/* Lesson Content Editor with Component Toolbar & Live Rendered Preview */}
           {editingLesson && (
-            <div className="bg-[var(--bg-primary)] border border-[var(--accent)]/50 rounded-2xl p-5 space-y-4">
+            <div className="bg-[var(--bg-primary)] border border-[var(--accent)]/50 rounded-2xl p-4 sm:p-5 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h4 className="text-sm font-extrabold">Editando lección: {editingLesson.title}</h4>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowAiAssistant((v) => !v)}
+                    className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border text-[11px] font-bold transition-colors ${
+                      showAiAssistant
+                        ? 'bg-violet-600 text-white border-violet-600'
+                        : 'border-violet-500/40 bg-violet-500/10 text-violet-700 dark:text-violet-300 hover:bg-violet-500/20'
+                    }`}
+                  >
+                    <Sparkles className="h-3.5 w-3.5" />
+                    {showAiAssistant ? 'Ocultar Asistente IA' : 'Asistente IA'}
+                  </button>
                   <button
                     type="button"
                     onClick={() => setShowLivePreview((v) => !v)}
@@ -705,6 +773,24 @@ export function CourseStructureManager({
                   </button>
                 </div>
               </div>
+
+              {showAiAssistant && (
+                <LessonAiAssistant
+                  courseId={courseId}
+                  courseTitle={course?.title}
+                  lessonTitle={editingLesson.title}
+                  currentLessonContent={editingLesson.rawContent}
+                  hasActiveLesson
+                  getSelectedText={getSelectedLessonText}
+                  onInsertAtCursor={(txt) => insertIntoLesson(txt)}
+                  onReplaceSelection={replaceSelectionInLesson}
+                  onReplaceAll={(txt) => {
+                    setEditingLesson({ ...editingLesson, rawContent: txt });
+                    setNotice('Contenido de la lección reemplazado por el resultado de la IA.');
+                  }}
+                  onClose={() => setShowAiAssistant(false)}
+                />
+              )}
 
               <div className="grid grid-cols-1 md:grid-cols-4 gap-3 items-center">
                 <input

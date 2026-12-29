@@ -14,8 +14,8 @@ export default async function Home() {
   const latestCourses = courses.filter((c) => c.active).slice(0, 3);
 
   return (
-    <div className="max-w-7xl mx-auto px-6 py-10 space-y-12">
-      <div className="relative overflow-hidden bg-[var(--bg-secondary)] border border-[var(--glass-border)] rounded-3xl p-8 md:p-12 shadow-sm">
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 sm:py-10 space-y-10 sm:space-y-12">
+      <div className="relative overflow-hidden bg-[var(--bg-secondary)] border border-[var(--glass-border)] rounded-3xl p-5 sm:p-8 md:p-12 shadow-sm">
         <MathCanvas />
         <div className="absolute inset-0 bg-gradient-to-r from-[var(--bg-secondary)] via-[var(--bg-secondary)]/85 to-transparent pointer-events-none" />
 
@@ -77,7 +77,7 @@ export default async function Home() {
           {latestCourses.map((course) => (
             <div
               key={course.slug}
-              className="group bg-[var(--bg-secondary)] border border-[var(--glass-border)] rounded-2xl p-6 flex flex-col justify-between hover:shadow-md hover:border-[var(--accent)]/30 transition-all duration-300 relative overflow-hidden"
+              className="group bg-[var(--bg-secondary)] border border-[var(--glass-border)] rounded-2xl p-4 sm:p-6 flex flex-col justify-between hover:shadow-md hover:border-[var(--accent)]/30 transition-all duration-300 relative overflow-hidden"
             >
               <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-transparent via-[var(--accent)]/10 to-transparent" />
               <div>
@@ -91,7 +91,7 @@ export default async function Home() {
                   {course.description}
                 </p>
               </div>
-              <div className="flex items-center justify-between gap-2 border-t border-[var(--glass-border)] pt-4 mt-auto">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--glass-border)] pt-4 mt-auto">
                 <div className="flex items-center gap-2 flex-wrap">
                   <span className="text-[10px] font-bold text-[var(--text-muted)]">
                     {course.difficulty === 'Principiante'

@@ -90,7 +90,7 @@ export function TopologyLab() {
         : 'B_\\infty(0, r) = \\{(x,y) \\in \\mathbb{R}^2 : \\max(|x|, |y|) < r\\}';
 
   return (
-    <div className="bg-[var(--bg-secondary)] border border-[var(--glass-border)] rounded-2xl p-6 space-y-5">
+    <div className="bg-[var(--bg-secondary)] border border-[var(--glass-border)] rounded-2xl p-4 sm:p-6 space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-lg font-extrabold text-[var(--text-primary)]">
@@ -100,7 +100,7 @@ export function TopologyLab() {
             Visualizá por qué <MathRenderer text="$d_1, d_2$" /> y <MathRenderer text="$d_\infty$" /> inducen la misma topología en <MathRenderer text="$\mathbb{R}^2$" />.
           </p>
         </div>
-        <div className="flex gap-1.5">
+        <div className="flex flex-wrap gap-1.5">
           {(['d2', 'd1', 'dinf'] as MetricKey[]).map((key) => (
             <button
               key={key}

@@ -191,7 +191,7 @@ export function CayleyLab() {
   return (
     <div className="space-y-8">
       {/* Cayley Table Explorer */}
-      <div className="bg-[var(--bg-secondary)] border border-[var(--glass-border)] rounded-2xl p-6 space-y-5">
+      <div className="bg-[var(--bg-secondary)] border border-[var(--glass-border)] rounded-2xl p-4 sm:p-6 space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="text-lg font-extrabold text-[var(--text-primary)]">
@@ -224,13 +224,13 @@ export function CayleyLab() {
             <table className="border-collapse mx-auto">
               <thead>
                 <tr>
-                  <th className="w-12 h-12 bg-[var(--bg-tertiary)] border border-[var(--glass-border)] font-mono text-sm text-[var(--accent)]">
+                  <th className="w-10 h-10 sm:w-12 sm:h-12 bg-[var(--bg-tertiary)] border border-[var(--glass-border)] font-mono text-sm text-[var(--accent)]">
                     *
                   </th>
                   {elements.map((el) => (
                     <th
                       key={el}
-                      className="w-12 h-12 bg-[var(--bg-tertiary)] border border-[var(--glass-border)] font-mono text-sm font-bold"
+                      className="w-10 h-10 sm:w-12 sm:h-12 bg-[var(--bg-tertiary)] border border-[var(--glass-border)] font-mono text-sm font-bold"
                     >
                       {el}
                     </th>
@@ -240,7 +240,7 @@ export function CayleyLab() {
               <tbody>
                 {table.map((row, r) => (
                   <tr key={r}>
-                    <th className="w-12 h-12 bg-[var(--bg-tertiary)] border border-[var(--glass-border)] font-mono text-sm font-bold">
+                    <th className="w-10 h-10 sm:w-12 sm:h-12 bg-[var(--bg-tertiary)] border border-[var(--glass-border)] font-mono text-sm font-bold">
                       {elements[r]}
                     </th>
                     {row.map((val, c) => (
@@ -248,7 +248,7 @@ export function CayleyLab() {
                         <button
                           type="button"
                           onClick={() => cycleCell(r, c)}
-                          className="w-12 h-12 font-mono text-sm font-semibold hover:bg-[var(--border)] hover:text-[var(--accent)] transition-colors"
+                          className="w-10 h-10 sm:w-12 sm:h-12 font-mono text-sm font-semibold hover:bg-[var(--border)] hover:text-[var(--accent)] transition-colors"
                           title="Clic para rotar valor"
                         >
                           {elements[val]}
@@ -296,7 +296,7 @@ export function CayleyLab() {
       </div>
 
       {/* Permutation Composer in S_4 */}
-      <div className="bg-[var(--bg-secondary)] border border-[var(--glass-border)] rounded-2xl p-6 space-y-4">
+      <div className="bg-[var(--bg-secondary)] border border-[var(--glass-border)] rounded-2xl p-4 sm:p-6 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className="text-lg font-extrabold text-[var(--text-primary)]">
@@ -306,7 +306,7 @@ export function CayleyLab() {
               Calcula <MathRenderer text="$(\sigma \circ \tau)(i) = \sigma(\tau(i))$" />, ciclos disjuntos y paridad.
             </p>
           </div>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <button
               type="button"
               onClick={() => shufflePerm(setSigma)}

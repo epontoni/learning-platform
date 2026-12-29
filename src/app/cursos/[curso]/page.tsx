@@ -59,8 +59,8 @@ export default async function CourseOverviewPage({
             : 'Precio por definir';
 
   return (
-    <div className="max-w-5xl mx-auto px-6 py-10 space-y-10">
-      <div className="bg-[var(--bg-secondary)] border border-[var(--glass-border)] rounded-3xl p-8 grid grid-cols-1 lg:grid-cols-3 gap-8 items-start shadow-sm">
+    <div className="max-w-5xl mx-auto px-4 sm:px-6 py-6 sm:py-10 space-y-8 sm:space-y-10">
+      <div className="bg-[var(--bg-secondary)] border border-[var(--glass-border)] rounded-3xl p-5 sm:p-8 grid grid-cols-1 lg:grid-cols-3 gap-6 sm:gap-8 items-start shadow-sm">
         <div className="lg:col-span-2 space-y-4">
           <div className="flex flex-wrap items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-[var(--accent)]">
             <span>
@@ -74,7 +74,7 @@ export default async function CourseOverviewPage({
             <span>•</span>
             <span>{accessModeLabel}</span>
           </div>
-          <h1 className="text-3xl font-extrabold text-[var(--text-primary)] tracking-tight">
+          <h1 className="text-2xl sm:text-3xl font-extrabold text-[var(--text-primary)] tracking-tight">
             {detail.title}
           </h1>
           <p className="text-sm text-[var(--text-secondary)] leading-relaxed">
@@ -197,7 +197,7 @@ export default async function CourseOverviewPage({
               key={unit.id}
               className="bg-[var(--bg-secondary)] border border-[var(--glass-border)] rounded-2xl overflow-hidden"
             >
-              <div className="px-6 py-4 bg-[var(--bg-primary)]/60 border-b border-[var(--glass-border)]">
+              <div className="px-4 sm:px-6 py-4 bg-[var(--bg-primary)]/60 border-b border-[var(--glass-border)]">
                 <h3 className="text-sm font-extrabold text-[var(--text-primary)]">{unit.title}</h3>
                 {unit.description && (
                   <p className="text-xs text-[var(--text-muted)] mt-1">{unit.description}</p>
@@ -213,7 +213,7 @@ export default async function CourseOverviewPage({
                       <Link
                         href={`/cursos/${detail.slug}/${unit.slug}/${topic.slug}`}
                         title={topic.title}
-                        className="flex items-center justify-between gap-3 px-6 py-3.5 hover:bg-[var(--bg-primary)]/50 transition-colors"
+                        className="flex items-center justify-between gap-3 px-4 sm:px-6 py-3 hover:bg-[var(--bg-primary)]/50 transition-colors"
                       >
                         <span className="flex items-center gap-2 min-w-0">
                           {isLocked ? (

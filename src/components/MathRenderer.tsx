@@ -174,7 +174,7 @@ function DisplayEquation({
   }
 
   return (
-    <span className="group relative block my-3 overflow-x-auto max-w-full rounded-xl bg-[var(--accent)]/[0.03] border border-[var(--border)] px-3 py-2">
+    <span className="math-display-box group relative block my-3 overflow-x-auto max-w-full rounded-xl bg-[var(--accent)]/[0.03] border border-[var(--border)] px-3 py-2">
       <span
         className="block min-w-0"
         dangerouslySetInnerHTML={{ __html: html }}
@@ -222,7 +222,7 @@ export function MathRenderer({ text, showCopyOnDisplay = true }: MathRendererPro
             return (
               <span
                 key={idx}
-                className="mx-0.5 inline-block align-baseline max-w-full overflow-x-auto"
+                className="mx-0.5 inline-block align-baseline max-w-full overflow-x-auto overflow-y-hidden"
                 dangerouslySetInnerHTML={{ __html: html }}
               />
             );

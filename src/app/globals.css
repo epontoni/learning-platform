@@ -59,6 +59,11 @@
   --glow: rgba(139, 92, 246, 0.25);
 }
 
+html,
+body {
+  overflow-x: clip;
+}
+
 body {
   font-family: var(--font-main);
   background-color: var(--bg-primary);
@@ -98,11 +103,27 @@ body {
 
 /* LaTeX display equations styling & mobile overflow safety */
 .katex-display {
+  display: block;
   overflow-x: auto;
   overflow-y: hidden;
-  padding: 0.75rem 0.5rem;
+  padding: 0.85rem 1rem;
   margin: 1.25rem 0;
+  border-radius: 0.75rem;
+  background: rgba(var(--accent-rgb), 0.035);
+  border: 1px solid var(--border);
   -webkit-overflow-scrolling: touch;
+}
+
+.dark .katex-display {
+  background: rgba(var(--accent-rgb), 0.07);
+}
+
+.math-display-box .katex-display {
+  padding: 0.25rem 0;
+  margin: 0;
+  border: 0;
+  background: transparent;
+  border-radius: 0;
 }
 
 .math-display {
@@ -157,4 +178,45 @@ body {
 
 .group:hover .group-hover\:animate-heartbeat {
   animation: heartbeat 1.2s infinite ease-in-out;
+}
+
+/* Mobile LED Marquee for Top Announcement Bar */
+@keyframes announcement-marquee {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.announcement-marquee-mask {
+  mask-image: linear-gradient(to right, transparent 0%, #000 5%, #000 93%, transparent 100%);
+  -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 5%, #000 93%, transparent 100%);
+}
+
+.announcement-marquee-track {
+  display: inline-flex;
+  align-items: center;
+  width: max-content;
+  will-change: transform;
+  animation: announcement-marquee var(--marquee-duration, 22s) linear infinite;
+}
+
+.announcement-marquee-wrapper:hover .announcement-marquee-track,
+.announcement-marquee-wrapper:focus-within .announcement-marquee-track,
+.announcement-marquee-wrapper:active .announcement-marquee-track {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .announcement-marquee-track {
+    animation: none;
+  }
+  .announcement-marquee-wrapper {
+    overflow-x: auto;
+  }
+  .announcement-marquee-clone {
+    display: none;
+  }
 }

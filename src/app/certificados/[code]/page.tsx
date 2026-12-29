@@ -49,13 +49,13 @@ export default async function CertificateVerifyPage({
   const canDownload = Boolean(user && (user.id === cert.userId || user.role === 'ADMIN'));
 
   return (
-    <div className="max-w-3xl mx-auto px-6 py-12 space-y-6">
-      <div className="flex items-center justify-center gap-2 text-xs font-extrabold text-emerald-700 dark:text-emerald-300 bg-emerald-500/10 border border-emerald-500/30 rounded-full px-4 py-1.5 w-fit mx-auto">
-        <ShieldCheck className="h-4 w-4" />
+    <div className="max-w-3xl mx-auto px-4 sm:px-6 py-8 sm:py-12 space-y-6">
+      <div className="flex items-center justify-center gap-2 text-xs font-extrabold text-emerald-700 dark:text-emerald-300 bg-emerald-500/10 border border-emerald-500/30 rounded-full px-4 py-1.5 w-fit mx-auto text-center">
+        <ShieldCheck className="h-4 w-4 shrink-0" />
         <span>Certificado auténtico verificado por Emanuel.P</span>
       </div>
 
-      <div className="bg-[var(--bg-secondary)] border-2 border-amber-500/50 rounded-3xl p-8 md:p-12 text-center space-y-5 shadow-lg shadow-amber-500/5 relative overflow-hidden">
+      <div className="bg-[var(--bg-secondary)] border-2 border-amber-500/50 rounded-3xl p-5 sm:p-8 md:p-12 text-center space-y-5 shadow-lg shadow-amber-500/5 relative overflow-hidden">
         <div className="inline-flex p-3.5 rounded-2xl bg-amber-500/15 text-amber-600 dark:text-amber-300">
           <Award className="h-9 w-9" />
         </div>
@@ -65,7 +65,7 @@ export default async function CertificateVerifyPage({
           </div>
           <p className="text-xs text-[var(--text-muted)]">Se otorga el presente reconocimiento a</p>
         </div>
-        <h1 className="text-3xl md:text-4xl font-extrabold text-[var(--text-primary)] tracking-tight">
+        <h1 className="text-2xl sm:text-3xl md:text-4xl font-extrabold text-[var(--text-primary)] tracking-tight">
           {cert.studentName}
         </h1>
         <p className="text-sm text-[var(--text-secondary)] max-w-lg mx-auto">
@@ -90,7 +90,7 @@ export default async function CertificateVerifyPage({
         </div>
 
         <div className="pt-4 border-t border-[var(--glass-border)] flex flex-wrap items-center justify-center gap-3">
-          <span className="font-mono text-xs px-3 py-1.5 rounded-lg bg-[var(--bg-primary)] border border-[var(--glass-border)] font-bold text-[var(--text-secondary)]">
+          <span className="font-mono text-xs px-3 py-1.5 rounded-lg bg-[var(--bg-primary)] border border-[var(--glass-border)] font-bold text-[var(--text-secondary)] break-all">
             Código: {cert.code}
           </span>
           {canDownload && (

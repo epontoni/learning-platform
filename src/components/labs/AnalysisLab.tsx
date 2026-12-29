@@ -142,7 +142,7 @@ export function AnalysisLab() {
   }, [delta, deltaSatisfies, epsilon, fnKey, selected, showTaylor, slope, taylorTerms, x0, y0]);
 
   return (
-    <div className="bg-[var(--bg-secondary)] border border-[var(--glass-border)] rounded-2xl p-6 space-y-5">
+    <div className="bg-[var(--bg-secondary)] border border-[var(--glass-border)] rounded-2xl p-4 sm:p-6 space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-lg font-extrabold text-[var(--text-primary)]">
@@ -152,7 +152,7 @@ export function AnalysisLab() {
             Ajustá <MathRenderer text="$\varepsilon$" /> y <MathRenderer text="$\delta$" /> hasta que la gráfica dentro de la franja violeta permanezca contenida en la franja horizontal.
           </p>
         </div>
-        <div className="flex gap-1.5">
+        <div className="flex flex-wrap gap-1.5">
           {(Object.keys(FUNCTIONS) as FnKey[]).map((key) => (
             <button
               key={key}

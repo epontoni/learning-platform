@@ -113,7 +113,13 @@ export function HeaderNav({ user }: { user?: NavUser | null }) {
 
       {/* Mobile Drawer */}
       {isOpen && (
-        <div className="absolute top-16 left-0 right-0 w-full bg-[var(--bg-primary)]/95 backdrop-blur-lg border-b border-[var(--glass-border)] py-4 px-6 lg:hidden flex flex-col space-y-2 shadow-2xl z-50">
+        <>
+          <div
+            className="fixed inset-0 top-14 sm:top-16 bg-slate-950/30 z-40 lg:hidden"
+            onClick={() => setIsOpen(false)}
+            aria-hidden="true"
+          />
+          <div className="absolute top-14 sm:top-16 left-0 right-0 w-full max-h-[calc(100dvh-3.5rem)] overflow-y-auto bg-[var(--bg-primary)]/95 backdrop-blur-lg border-b border-[var(--glass-border)] py-4 px-4 sm:px-6 lg:hidden flex flex-col space-y-2 shadow-2xl z-50">
           {links.map((item) => {
             const Icon = item.icon;
             return (
@@ -202,6 +208,7 @@ export function HeaderNav({ user }: { user?: NavUser | null }) {
             )}
           </div>
         </div>
+        </>
       )}
     </>
   );

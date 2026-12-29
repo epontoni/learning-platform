@@ -166,7 +166,12 @@ export async function GET() {
         createdAt: true,
       },
     }),
-    isAdmin ? prisma.plan.findMany({ orderBy: { billingInterval: 'asc' } }) : Promise.resolve([]),
+    isAdmin
+      ? prisma.plan.findMany({
+          orderBy: [{ billingInterval: 'asc' }, { priceCents: 'asc' }],
+          include: { _count: { select: { subscriptions: true } } },
+        })
+      : Promise.resolve([]),
     isAdmin ? prisma.coupon.findMany({ orderBy: { createdAt: 'desc' } }) : Promise.resolve([]),
     isAdmin
       ? prisma.user.findMany({
@@ -473,7 +478,23 @@ export async function GET() {
     lessonFeedback,
     payments: formattedPayments,
     subscriptions: formattedSubscriptions,
-    plans,
+    plans: isAdmin
+      ? plans.map((p) => ({
+          id: p.id,
+          slug: p.slug,
+          name: p.name,
+          description: p.description,
+          billingInterval: p.billingInterval,
+          priceCents: p.priceCents,
+          currency: p.currency,
+          dailyAiTokenLimit: p.dailyAiTokenLimit,
+          features: Array.isArray(p.features)
+            ? p.features.filter((f): f is string => typeof f === 'string')
+            : [],
+          isActive: p.isActive,
+          subscriptionsCount: p._count.subscriptions,
+        }))
+      : [],
     coupons: isAdmin
       ? (() => {
           const nowMs = Date.now();

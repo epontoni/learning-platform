@@ -22,13 +22,13 @@ export default async function AdminPage() {
   }
 
   return (
-    <div className="max-w-7xl mx-auto px-6 py-10 space-y-8">
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 sm:py-10 space-y-6 sm:space-y-8">
       <div className="space-y-1">
         <div className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[var(--accent)]">
           <ShieldCheck className="h-4 w-4" />
           Administración ({user.role})
         </div>
-        <h1 className="text-3xl font-extrabold text-[var(--text-primary)] tracking-tight">
+        <h1 className="text-2xl sm:text-3xl font-extrabold text-[var(--text-primary)] tracking-tight">
           Panel de Gestión y Analítica de Aprendizaje
         </h1>
         <p className="text-xs text-[var(--text-muted)]">

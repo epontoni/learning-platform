@@ -81,9 +81,14 @@ interface AdminPlanItem {
   id: string;
   slug: string;
   name: string;
+  description: string;
+  billingInterval: 'MONTHLY' | 'ANNUAL';
   priceCents: number;
+  currency?: string;
   dailyAiTokenLimit: number;
+  features: string[];
   isActive: boolean;
+  subscriptionsCount?: number;
 }
 
 interface AdminOverviewData {
@@ -300,6 +305,26 @@ export function AdminDashboardClient({ role }: { role: 'ADMIN' | 'TEACHER' }) {
   const [editCouponValidUntil, setEditCouponValidUntil] = React.useState('');
   const [editCouponActive, setEditCouponActive] = React.useState(true);
   const [savingPlanId, setSavingPlanId] = React.useState<string | null>(null);
+  const [showNewPlanForm, setShowNewPlanForm] = React.useState(false);
+  const [creatingPlan, setCreatingPlan] = React.useState(false);
+  const [newPlanName, setNewPlanName] = React.useState('');
+  const [newPlanSlug, setNewPlanSlug] = React.useState('');
+  const [newPlanDescription, setNewPlanDescription] = React.useState('');
+  const [newPlanInterval, setNewPlanInterval] = React.useState<'MONTHLY' | 'ANNUAL'>('MONTHLY');
+  const [newPlanPriceARS, setNewPlanPriceARS] = React.useState('10000');
+  const [newPlanDailyTokens, setNewPlanDailyTokens] = React.useState('250000');
+  const [newPlanFeaturesText, setNewPlanFeaturesText] = React.useState('');
+  const [newPlanIsActive, setNewPlanIsActive] = React.useState(true);
+  const [editingPlanId, setEditingPlanId] = React.useState<string | null>(null);
+  const [editPlanName, setEditPlanName] = React.useState('');
+  const [editPlanSlug, setEditPlanSlug] = React.useState('');
+  const [editPlanDescription, setEditPlanDescription] = React.useState('');
+  const [editPlanInterval, setEditPlanInterval] = React.useState<'MONTHLY' | 'ANNUAL'>('MONTHLY');
+  const [editPlanPriceARS, setEditPlanPriceARS] = React.useState('0');
+  const [editPlanDailyTokens, setEditPlanDailyTokens] = React.useState('100000');
+  const [editPlanFeaturesText, setEditPlanFeaturesText] = React.useState('');
+  const [editPlanIsActive, setEditPlanIsActive] = React.useState(true);
+  const [deletingPlanId, setDeletingPlanId] = React.useState<string | null>(null);
   const [refundTargetPaymentId, setRefundTargetPaymentId] = React.useState<string | null>(null);
   const [refundMode, setRefundMode] = React.useState<'FULL' | 'PARTIAL'>('FULL');
   const [refundAmountARS, setRefundAmountARS] = React.useState('');
@@ -553,32 +578,176 @@ export function AdminDashboardClient({ role }: { role: 'ADMIN' | 'TEACHER' }) {
     }
   };
 
-  const handleUpdatePlan = async (plan: AdminPlanItem) => {
-    setSavingPlanId(plan.id);
+  const parseFeaturesLines = (text: string): string[] =>
+    text
+      .split('\n')
+      .map((line) => line.trim())
+      .filter((line) => line.length > 0);
+
+  const handleCreatePlan = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newPlanName.trim()) return;
+    setCreatingPlan(true);
     setError(null);
     setNotice(null);
     try {
-      const res = await fetch('/api/admin/commercial', {
+      const priceCents = Math.max(0, Math.round((Number(newPlanPriceARS) || 0) * 100));
+      const dailyAiTokenLimit = Math.max(1000, Math.round(Number(newPlanDailyTokens) || 100000));
+      const res = await fetch('/api/admin/plans', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: newPlanName.trim(),
+          ...(newPlanSlug.trim() ? { slug: newPlanSlug.trim() } : {}),
+          description: newPlanDescription.trim(),
+          billingInterval: newPlanInterval,
+          priceCents,
+          dailyAiTokenLimit,
+          features: parseFeaturesLines(newPlanFeaturesText),
+          isActive: newPlanIsActive,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        setError(json.error || 'No se pudo crear el plan.');
+        return;
+      }
+      setNewPlanName('');
+      setNewPlanSlug('');
+      setNewPlanDescription('');
+      setNewPlanInterval('MONTHLY');
+      setNewPlanPriceARS('10000');
+      setNewPlanDailyTokens('250000');
+      setNewPlanFeaturesText('');
+      setNewPlanIsActive(true);
+      setShowNewPlanForm(false);
+      setNotice(`Plan "${json.plan.name}" creado correctamente.`);
+      await load();
+    } catch {
+      setError('Error de conexión al crear el plan.');
+    } finally {
+      setCreatingPlan(false);
+    }
+  };
+
+  const startEditPlan = (plan: AdminPlanItem) => {
+    setEditingPlanId(plan.id);
+    setEditPlanName(plan.name);
+    setEditPlanSlug(plan.slug);
+    setEditPlanDescription(plan.description || '');
+    setEditPlanInterval(plan.billingInterval);
+    setEditPlanPriceARS(String(Math.round(plan.priceCents / 100)));
+    setEditPlanDailyTokens(String(plan.dailyAiTokenLimit));
+    setEditPlanFeaturesText((plan.features || []).join('\n'));
+    setEditPlanIsActive(plan.isActive);
+    setError(null);
+    setNotice(null);
+  };
+
+  const handleSavePlanEdit = async (planId: string) => {
+    setSavingPlanId(planId);
+    setError(null);
+    setNotice(null);
+    try {
+      const priceCents = Math.max(0, Math.round((Number(editPlanPriceARS) || 0) * 100));
+      const dailyAiTokenLimit = Math.max(1000, Math.round(Number(editPlanDailyTokens) || 100000));
+      const res = await fetch('/api/admin/plans', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          id: plan.id,
-          priceCents: plan.priceCents,
-          dailyAiTokenLimit: plan.dailyAiTokenLimit,
-          isActive: plan.isActive,
+          id: planId,
+          name: editPlanName.trim(),
+          slug: editPlanSlug.trim(),
+          description: editPlanDescription.trim(),
+          billingInterval: editPlanInterval,
+          priceCents,
+          dailyAiTokenLimit,
+          features: parseFeaturesLines(editPlanFeaturesText),
+          isActive: editPlanIsActive,
         }),
       });
-      const j = await res.json();
-      if (res.ok) {
-        setNotice(`Plan "${plan.name}" actualizado.`);
-        await load();
-      } else {
-        setError(j.error || 'No se pudo actualizar el plan.');
+      const json = await res.json();
+      if (!res.ok) {
+        setError(json.error || 'No se pudo actualizar el plan.');
+        return;
       }
+      setEditingPlanId(null);
+      setNotice(`Plan "${json.plan.name}" actualizado.`);
+      await load();
     } catch {
       setError('Error de conexión al actualizar el plan.');
     } finally {
       setSavingPlanId(null);
+    }
+  };
+
+  const handleTogglePlanActive = async (plan: AdminPlanItem) => {
+    setSavingPlanId(plan.id);
+    setError(null);
+    setNotice(null);
+    try {
+      const res = await fetch('/api/admin/plans', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          id: plan.id,
+          isActive: !plan.isActive,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        setError(json.error || 'No se pudo cambiar el estado del plan.');
+        return;
+      }
+      setNotice(
+        !plan.isActive
+          ? `Plan "${plan.name}" activado.`
+          : `Plan "${plan.name}" pausado.`
+      );
+      await load();
+    } catch {
+      setError('Error de conexión al actualizar el plan.');
+    } finally {
+      setSavingPlanId(null);
+    }
+  };
+
+  const handleDeletePlan = async (plan: AdminPlanItem) => {
+    const subsCount = plan.subscriptionsCount ?? 0;
+    if (subsCount > 0) {
+      setError(
+        `No se puede eliminar el plan "${plan.name}" porque tiene ${subsCount} ${
+          subsCount === 1 ? 'suscripción asociada' : 'suscripciones asociadas'
+        }. Pausalo para dejar de ofrecerlo sin afectar el historial.`
+      );
+      return;
+    }
+    if (
+      !window.confirm(
+        `¿Seguro que querés eliminar el plan "${plan.name}" (${plan.slug})? Esta acción no puede deshacerse.`
+      )
+    ) {
+      return;
+    }
+    setDeletingPlanId(plan.id);
+    setError(null);
+    setNotice(null);
+    try {
+      const res = await fetch(`/api/admin/plans?id=${encodeURIComponent(plan.id)}`, {
+        method: 'DELETE',
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        setError(json.error || 'No se pudo eliminar el plan.');
+        return;
+      }
+      if (editingPlanId === plan.id) setEditingPlanId(null);
+      setNotice(`Plan "${plan.name}" eliminado.`);
+      await load();
+    } catch {
+      setError('Error de conexión al eliminar el plan.');
+    } finally {
+      setDeletingPlanId(null);
     }
   };
 
@@ -1130,20 +1299,20 @@ export function AdminDashboardClient({ role }: { role: 'ADMIN' | 'TEACHER' }) {
       {data && (
         <>
           {/* KPIs */}
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-            <div className="bg-[var(--bg-secondary)] border border-[var(--glass-border)] rounded-2xl p-5">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+            <div className="bg-[var(--bg-secondary)] border border-[var(--glass-border)] rounded-2xl p-3.5 sm:p-5 min-w-0">
               <div className="text-[11px] font-bold text-[var(--text-muted)]">
                 {role === 'ADMIN' ? 'Usuarios totales' : 'Matrículas activas'}
               </div>
-              <div className="text-2xl font-extrabold mt-1">
+              <div className="text-lg sm:text-2xl font-extrabold mt-1 break-words">
                 {role === 'ADMIN' ? data.metrics.usersCount : data.academicStats.activeEnrollments}
               </div>
             </div>
-            <div className="bg-[var(--bg-secondary)] border border-[var(--glass-border)] rounded-2xl p-5">
+            <div className="bg-[var(--bg-secondary)] border border-[var(--glass-border)] rounded-2xl p-3.5 sm:p-5 min-w-0">
               <div className="text-[11px] font-bold text-[var(--text-muted)]">
                 {role === 'ADMIN' ? 'Ingresos aprobados' : 'Claridad de clases'}
               </div>
-              <div className="text-2xl font-extrabold mt-1 text-emerald-600 dark:text-emerald-400">
+              <div className="text-lg sm:text-2xl font-extrabold mt-1 break-words text-emerald-600 dark:text-emerald-400">
                 {role === 'ADMIN'
                   ? formatARS(data.metrics.approvedRevenueCents)
                   : data.academicStats.clarityPercent !== null
@@ -1151,22 +1320,22 @@ export function AdminDashboardClient({ role }: { role: 'ADMIN' | 'TEACHER' }) {
                     : 'Sin votos'}
               </div>
             </div>
-            <div className="bg-[var(--bg-secondary)] border border-[var(--glass-border)] rounded-2xl p-5">
+            <div className="bg-[var(--bg-secondary)] border border-[var(--glass-border)] rounded-2xl p-3.5 sm:p-5 min-w-0">
               <div className="text-[11px] font-bold text-[var(--text-muted)]">
                 Lecciones completadas
               </div>
-              <div className="text-2xl font-extrabold mt-1">
+              <div className="text-lg sm:text-2xl font-extrabold mt-1 break-words">
                 {data.academicStats.totalCompletedLessons}
               </div>
               <div className="text-[10px] text-[var(--text-muted)]">
                 Avance promedio: {data.academicStats.avgCompletionPercent}%
               </div>
             </div>
-            <div className="bg-[var(--bg-secondary)] border border-[var(--glass-border)] rounded-2xl p-5">
+            <div className="bg-[var(--bg-secondary)] border border-[var(--glass-border)] rounded-2xl p-3.5 sm:p-5 min-w-0">
               <div className="text-[11px] font-bold text-[var(--text-muted)]">
                 Tasa de autonomía IA
               </div>
-              <div className="text-2xl font-extrabold mt-1 text-[var(--accent)]">
+              <div className="text-lg sm:text-2xl font-extrabold mt-1 break-words text-[var(--accent)]">
                 {data.metrics.autonomyRatePercent !== null
                   ? `${data.metrics.autonomyRatePercent}%`
                   : 'Sin datos'}
@@ -1178,7 +1347,7 @@ export function AdminDashboardClient({ role }: { role: 'ADMIN' | 'TEACHER' }) {
           </div>
 
           {/* Navigation Tabs */}
-          <div className="flex flex-wrap gap-2 border-b border-[var(--glass-border)] pb-2">
+          <div className="flex flex-nowrap sm:flex-wrap overflow-x-auto gap-2 border-b border-[var(--glass-border)] pb-2 -mx-1 px-1">
             {[
               { id: 'academic' as const, label: 'Cursos y Lecciones', Icon: BookOpen },
               { id: 'students' as const, label: 'Estudiantes Matriculados', Icon: GraduationCap },
@@ -1196,7 +1365,7 @@ export function AdminDashboardClient({ role }: { role: 'ADMIN' | 'TEACHER' }) {
                 key={id}
                 type="button"
                 onClick={() => setTab(id)}
-                className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold transition-all ${
+                className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold transition-all shrink-0 whitespace-nowrap ${
                   tab === id
                     ? 'bg-[var(--accent)] text-white'
                     : 'bg-[var(--bg-secondary)] border border-[var(--glass-border)] text-[var(--text-secondary)]'
@@ -1910,99 +2079,419 @@ export function AdminDashboardClient({ role }: { role: 'ADMIN' | 'TEACHER' }) {
           {tab === 'commercial' && role === 'ADMIN' && (
             <div className="space-y-6">
               <div className="bg-[var(--bg-secondary)] border border-[var(--glass-border)] rounded-2xl p-5 space-y-4">
-                <h2 className="text-sm font-extrabold">Planes de suscripción (ARS) y cuotas de IA</h2>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  {data.plans.map((plan) => (
-                    <div
-                      key={plan.id}
-                      className="p-4 rounded-xl bg-[var(--bg-primary)] border border-[var(--glass-border)] space-y-3 text-xs"
-                    >
-                      <div className="flex items-center justify-between">
-                        <span className="font-extrabold text-sm">{plan.name}</span>
-                        <span
-                          className={`text-[10px] px-2 py-0.5 rounded-full font-bold ${
-                            plan.isActive
-                              ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
-                              : 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
-                          }`}
-                        >
-                          {plan.isActive ? 'ACTIVO' : 'PAUSADO'}
-                        </span>
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h2 className="text-sm font-extrabold">Planes de suscripción (ARS) y cuotas de IA</h2>
+                    <p className="text-[11px] text-[var(--text-muted)]">
+                      Creá, editá, pausá o eliminá planes visibles en /planes. Los planes con suscripciones asociadas solo pueden pausarse.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setShowNewPlanForm((prev) => !prev)}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white text-xs font-bold transition-colors"
+                  >
+                    {showNewPlanForm ? <X className="h-3.5 w-3.5" /> : <Plus className="h-3.5 w-3.5" />}
+                    {showNewPlanForm ? 'Cerrar formulario' : 'Nuevo plan'}
+                  </button>
+                </div>
+
+                {showNewPlanForm && (
+                  <form
+                    onSubmit={handleCreatePlan}
+                    className="p-4 rounded-xl bg-[var(--bg-primary)] border border-[var(--accent)]/40 space-y-3 text-xs"
+                  >
+                    <div className="text-xs font-extrabold text-[var(--accent)]">Crear nuevo plan</div>
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                      <div className="space-y-1">
+                        <label className="block text-[10px] font-bold text-[var(--text-muted)]">
+                          Nombre del plan *
+                        </label>
+                        <input
+                          required
+                          minLength={2}
+                          maxLength={100}
+                          placeholder="Ej. Plan Trimestral Pro"
+                          value={newPlanName}
+                          onChange={(e) => setNewPlanName(e.target.value)}
+                          className="w-full px-2.5 py-1.5 rounded-lg border border-[var(--glass-border)] bg-[var(--bg-secondary)]"
+                        />
                       </div>
-                      <div className="grid grid-cols-2 gap-3">
-                        <div className="space-y-1">
-                          <label className="block text-[10px] font-bold text-[var(--text-muted)]">
-                            Precio (ARS)
-                          </label>
-                          <input
-                            type="number"
-                            min={0}
-                            step={100}
-                            value={Math.round(plan.priceCents / 100)}
-                            onChange={(e) => {
-                              const nextCents = Math.max(0, Math.round((Number(e.target.value) || 0) * 100));
-                              setData((prev) =>
-                                prev
-                                  ? {
-                                      ...prev,
-                                      plans: prev.plans.map((p) =>
-                                        p.id === plan.id ? { ...p, priceCents: nextCents } : p
-                                      ),
-                                    }
-                                  : prev
-                              );
-                            }}
-                            className="w-full px-2.5 py-1.5 rounded-lg border border-[var(--glass-border)] bg-[var(--bg-secondary)] font-mono font-bold text-sm"
-                          />
-                        </div>
-                        <div className="space-y-1">
-                          <label className="block text-[10px] font-bold text-[var(--text-muted)]">
-                            Tokens IA / día
-                          </label>
-                          <input
-                            type="number"
-                            min={1000}
-                            step={1000}
-                            value={plan.dailyAiTokenLimit}
-                            onChange={(e) => {
-                              const nextTokens = Math.max(1000, Number(e.target.value) || 1000);
-                              setData((prev) =>
-                                prev
-                                  ? {
-                                      ...prev,
-                                      plans: prev.plans.map((p) =>
-                                        p.id === plan.id ? { ...p, dailyAiTokenLimit: nextTokens } : p
-                                      ),
-                                    }
-                                  : prev
-                              );
-                            }}
-                            className="w-full px-2.5 py-1.5 rounded-lg border border-[var(--glass-border)] bg-[var(--bg-secondary)] font-mono font-bold text-sm"
-                          />
-                        </div>
+                      <div className="space-y-1">
+                        <label className="block text-[10px] font-bold text-[var(--text-muted)]">
+                          Slug (opcional, auto si queda vacío)
+                        </label>
+                        <input
+                          maxLength={64}
+                          placeholder="plan-trimestral-pro"
+                          value={newPlanSlug}
+                          onChange={(e) => setNewPlanSlug(e.target.value)}
+                          className="w-full px-2.5 py-1.5 rounded-lg border border-[var(--glass-border)] bg-[var(--bg-secondary)] font-mono"
+                        />
                       </div>
-                      <div className="flex flex-wrap gap-2 pt-1">
-                        <button
-                          type="button"
-                          disabled={savingPlanId === plan.id}
-                          onClick={() => void handleUpdatePlan(plan)}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-hover)] disabled:opacity-50 text-white text-[11px] font-bold"
+                      <div className="space-y-1">
+                        <label className="block text-[10px] font-bold text-[var(--text-muted)]">
+                          Periodicidad
+                        </label>
+                        <select
+                          value={newPlanInterval}
+                          onChange={(e) =>
+                            setNewPlanInterval(e.target.value === 'ANNUAL' ? 'ANNUAL' : 'MONTHLY')
+                          }
+                          className="w-full px-2.5 py-1.5 rounded-lg border border-[var(--glass-border)] bg-[var(--bg-secondary)]"
                         >
-                          <Save className="h-3.5 w-3.5" />
-                          {savingPlanId === plan.id ? 'Guardando...' : 'Guardar cambios'}
-                        </button>
-                        <button
-                          type="button"
-                          disabled={savingPlanId === plan.id}
-                          onClick={() => void handleUpdatePlan({ ...plan, isActive: !plan.isActive })}
-                          className="px-3 py-1.5 rounded-lg border border-[var(--glass-border)] bg-[var(--bg-secondary)] text-[11px] font-bold hover:border-[var(--accent)] disabled:opacity-50"
-                        >
-                          {plan.isActive ? 'Pausar plan' : 'Activar plan'}
-                        </button>
+                          <option value="MONTHLY">Mensual</option>
+                          <option value="ANNUAL">Anual</option>
+                        </select>
+                      </div>
+                      <div className="space-y-1">
+                        <label className="block text-[10px] font-bold text-[var(--text-muted)]">
+                          Precio (ARS)
+                        </label>
+                        <input
+                          type="number"
+                          min={0}
+                          step={100}
+                          required
+                          value={newPlanPriceARS}
+                          onChange={(e) => setNewPlanPriceARS(e.target.value)}
+                          className="w-full px-2.5 py-1.5 rounded-lg border border-[var(--glass-border)] bg-[var(--bg-secondary)] font-mono font-bold"
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <label className="block text-[10px] font-bold text-[var(--text-muted)]">
+                          Tokens IA / día
+                        </label>
+                        <input
+                          type="number"
+                          min={1000}
+                          step={1000}
+                          required
+                          value={newPlanDailyTokens}
+                          onChange={(e) => setNewPlanDailyTokens(e.target.value)}
+                          className="w-full px-2.5 py-1.5 rounded-lg border border-[var(--glass-border)] bg-[var(--bg-secondary)] font-mono font-bold"
+                        />
+                      </div>
+                      <div className="flex items-end pb-1">
+                        <label className="inline-flex items-center gap-2 text-xs font-semibold cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={newPlanIsActive}
+                            onChange={(e) => setNewPlanIsActive(e.target.checked)}
+                            className="rounded border-[var(--glass-border)]"
+                          />
+                          Publicar como activo
+                        </label>
                       </div>
                     </div>
-                  ))}
-                </div>
+                    <div className="space-y-1">
+                      <label className="block text-[10px] font-bold text-[var(--text-muted)]">
+                        Descripción
+                      </label>
+                      <input
+                        maxLength={500}
+                        placeholder="Ej. Acceso completo a todos los cursos y tutor socrático IA."
+                        value={newPlanDescription}
+                        onChange={(e) => setNewPlanDescription(e.target.value)}
+                        className="w-full px-2.5 py-1.5 rounded-lg border border-[var(--glass-border)] bg-[var(--bg-secondary)]"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <label className="block text-[10px] font-bold text-[var(--text-muted)]">
+                        Beneficios (uno por línea)
+                      </label>
+                      <textarea
+                        rows={3}
+                        placeholder={'Acceso a todos los cursos\nLaboratorios interactivos\nCertificados descargables'}
+                        value={newPlanFeaturesText}
+                        onChange={(e) => setNewPlanFeaturesText(e.target.value)}
+                        className="w-full px-2.5 py-1.5 rounded-lg border border-[var(--glass-border)] bg-[var(--bg-secondary)]"
+                      />
+                    </div>
+                    <div className="flex flex-wrap gap-2 pt-1">
+                      <button
+                        type="submit"
+                        disabled={creatingPlan}
+                        className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-hover)] disabled:opacity-50 text-white text-[11px] font-bold"
+                      >
+                        {creatingPlan ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        ) : (
+                          <Plus className="h-3.5 w-3.5" />
+                        )}
+                        {creatingPlan ? 'Creando...' : 'Crear plan'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setShowNewPlanForm(false)}
+                        className="px-3 py-1.5 rounded-lg border border-[var(--glass-border)] bg-[var(--bg-secondary)] text-[11px] font-bold hover:border-[var(--accent)]"
+                      >
+                        Cancelar
+                      </button>
+                    </div>
+                  </form>
+                )}
+
+                {data.plans.length === 0 ? (
+                  <p className="text-xs text-[var(--text-muted)]">
+                    No hay planes creados todavía. Usá el botón &quot;Nuevo plan&quot; para agregar uno.
+                  </p>
+                ) : (
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    {data.plans.map((plan) => {
+                      const isEditing = editingPlanId === plan.id;
+                      const subsCount = plan.subscriptionsCount ?? 0;
+                      const isBusy = savingPlanId === plan.id || deletingPlanId === plan.id;
+                      return (
+                        <div
+                          key={plan.id}
+                          className="p-4 rounded-xl bg-[var(--bg-primary)] border border-[var(--glass-border)] space-y-3 text-xs"
+                        >
+                          {isEditing ? (
+                            <div className="space-y-3">
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="font-extrabold text-[var(--accent)]">
+                                  Editando plan
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={() => setEditingPlanId(null)}
+                                  className="p-1 rounded-lg text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+                                  aria-label="Cancelar edición"
+                                >
+                                  <X className="h-4 w-4" />
+                                </button>
+                              </div>
+                              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                                <div className="space-y-1">
+                                  <label className="block text-[10px] font-bold text-[var(--text-muted)]">
+                                    Nombre
+                                  </label>
+                                  <input
+                                    required
+                                    minLength={2}
+                                    maxLength={100}
+                                    value={editPlanName}
+                                    onChange={(e) => setEditPlanName(e.target.value)}
+                                    className="w-full px-2.5 py-1.5 rounded-lg border border-[var(--glass-border)] bg-[var(--bg-secondary)]"
+                                  />
+                                </div>
+                                <div className="space-y-1">
+                                  <label className="block text-[10px] font-bold text-[var(--text-muted)]">
+                                    Slug
+                                  </label>
+                                  <input
+                                    maxLength={64}
+                                    value={editPlanSlug}
+                                    onChange={(e) => setEditPlanSlug(e.target.value)}
+                                    className="w-full px-2.5 py-1.5 rounded-lg border border-[var(--glass-border)] bg-[var(--bg-secondary)] font-mono"
+                                  />
+                                </div>
+                                <div className="space-y-1">
+                                  <label className="block text-[10px] font-bold text-[var(--text-muted)]">
+                                    Periodicidad
+                                  </label>
+                                  <select
+                                    value={editPlanInterval}
+                                    onChange={(e) =>
+                                      setEditPlanInterval(
+                                        e.target.value === 'ANNUAL' ? 'ANNUAL' : 'MONTHLY'
+                                      )
+                                    }
+                                    className="w-full px-2.5 py-1.5 rounded-lg border border-[var(--glass-border)] bg-[var(--bg-secondary)]"
+                                  >
+                                    <option value="MONTHLY">Mensual</option>
+                                    <option value="ANNUAL">Anual</option>
+                                  </select>
+                                </div>
+                                <div className="space-y-1">
+                                  <label className="block text-[10px] font-bold text-[var(--text-muted)]">
+                                    Precio (ARS)
+                                  </label>
+                                  <input
+                                    type="number"
+                                    min={0}
+                                    step={100}
+                                    value={editPlanPriceARS}
+                                    onChange={(e) => setEditPlanPriceARS(e.target.value)}
+                                    className="w-full px-2.5 py-1.5 rounded-lg border border-[var(--glass-border)] bg-[var(--bg-secondary)] font-mono font-bold"
+                                  />
+                                </div>
+                                <div className="space-y-1">
+                                  <label className="block text-[10px] font-bold text-[var(--text-muted)]">
+                                    Tokens IA / día
+                                  </label>
+                                  <input
+                                    type="number"
+                                    min={1000}
+                                    step={1000}
+                                    value={editPlanDailyTokens}
+                                    onChange={(e) => setEditPlanDailyTokens(e.target.value)}
+                                    className="w-full px-2.5 py-1.5 rounded-lg border border-[var(--glass-border)] bg-[var(--bg-secondary)] font-mono font-bold"
+                                  />
+                                </div>
+                                <div className="flex items-end pb-1">
+                                  <label className="inline-flex items-center gap-2 text-xs font-semibold cursor-pointer">
+                                    <input
+                                      type="checkbox"
+                                      checked={editPlanIsActive}
+                                      onChange={(e) => setEditPlanIsActive(e.target.checked)}
+                                      className="rounded border-[var(--glass-border)]"
+                                    />
+                                    Plan activo
+                                  </label>
+                                </div>
+                              </div>
+                              <div className="space-y-1">
+                                <label className="block text-[10px] font-bold text-[var(--text-muted)]">
+                                  Descripción
+                                </label>
+                                <input
+                                  maxLength={500}
+                                  value={editPlanDescription}
+                                  onChange={(e) => setEditPlanDescription(e.target.value)}
+                                  className="w-full px-2.5 py-1.5 rounded-lg border border-[var(--glass-border)] bg-[var(--bg-secondary)]"
+                                />
+                              </div>
+                              <div className="space-y-1">
+                                <label className="block text-[10px] font-bold text-[var(--text-muted)]">
+                                  Beneficios (uno por línea)
+                                </label>
+                                <textarea
+                                  rows={3}
+                                  value={editPlanFeaturesText}
+                                  onChange={(e) => setEditPlanFeaturesText(e.target.value)}
+                                  className="w-full px-2.5 py-1.5 rounded-lg border border-[var(--glass-border)] bg-[var(--bg-secondary)]"
+                                />
+                              </div>
+                              <div className="flex flex-wrap gap-2 pt-1">
+                                <button
+                                  type="button"
+                                  disabled={isBusy}
+                                  onClick={() => void handleSavePlanEdit(plan.id)}
+                                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-hover)] disabled:opacity-50 text-white text-[11px] font-bold"
+                                >
+                                  <Save className="h-3.5 w-3.5" />
+                                  {savingPlanId === plan.id ? 'Guardando...' : 'Guardar cambios'}
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={isBusy}
+                                  onClick={() => setEditingPlanId(null)}
+                                  className="px-3 py-1.5 rounded-lg border border-[var(--glass-border)] bg-[var(--bg-secondary)] text-[11px] font-bold hover:border-[var(--accent)] disabled:opacity-50"
+                                >
+                                  Cancelar
+                                </button>
+                              </div>
+                            </div>
+                          ) : (
+                            <>
+                              <div className="flex items-start justify-between gap-2">
+                                <div className="space-y-0.5 min-w-0">
+                                  <div className="font-extrabold text-sm truncate">{plan.name}</div>
+                                  <div className="text-[10px] font-mono text-[var(--text-muted)]">
+                                    {plan.slug}
+                                  </div>
+                                </div>
+                                <div className="flex items-center gap-1.5 flex-wrap justify-end shrink-0">
+                                  <span className="text-[10px] px-2 py-0.5 rounded-full bg-[var(--bg-tertiary)] text-[var(--text-secondary)] font-bold">
+                                    {plan.billingInterval === 'ANNUAL' ? 'ANUAL' : 'MENSUAL'}
+                                  </span>
+                                  <span
+                                    className={`text-[10px] px-2 py-0.5 rounded-full font-bold ${
+                                      plan.isActive
+                                        ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                                        : 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                                    }`}
+                                  >
+                                    {plan.isActive ? 'ACTIVO' : 'PAUSADO'}
+                                  </span>
+                                  <span className="text-[10px] px-2 py-0.5 rounded-full border border-[var(--glass-border)] text-[var(--text-muted)] font-bold">
+                                    {subsCount} suscrip.
+                                  </span>
+                                </div>
+                              </div>
+
+                              <div className="grid grid-cols-2 gap-3 bg-[var(--bg-secondary)] rounded-lg p-2.5 border border-[var(--glass-border)]">
+                                <div>
+                                  <div className="text-[10px] font-bold text-[var(--text-muted)]">
+                                    Precio
+                                  </div>
+                                  <div className="font-mono font-extrabold text-sm">
+                                    {plan.priceCents > 0 ? formatARS(plan.priceCents) : 'Sin definir'}
+                                  </div>
+                                </div>
+                                <div>
+                                  <div className="text-[10px] font-bold text-[var(--text-muted)]">
+                                    Tokens IA / día
+                                  </div>
+                                  <div className="font-mono font-extrabold text-sm">
+                                    {plan.dailyAiTokenLimit.toLocaleString('es-AR')}
+                                  </div>
+                                </div>
+                              </div>
+
+                              {plan.description && (
+                                <p className="text-[11px] text-[var(--text-secondary)] leading-relaxed">
+                                  {plan.description}
+                                </p>
+                              )}
+
+                              {plan.features && plan.features.length > 0 && (
+                                <ul className="space-y-1 text-[11px] text-[var(--text-secondary)]">
+                                  {plan.features.map((feat, idx) => (
+                                    <li key={idx} className="flex items-start gap-1.5">
+                                      <Check className="h-3.5 w-3.5 text-emerald-500 shrink-0 mt-0.5" />
+                                      <span>{feat}</span>
+                                    </li>
+                                  ))}
+                                </ul>
+                              )}
+
+                              <div className="flex flex-wrap gap-2 pt-1">
+                                <button
+                                  type="button"
+                                  disabled={isBusy}
+                                  onClick={() => startEditPlan(plan)}
+                                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-hover)] disabled:opacity-50 text-white text-[11px] font-bold"
+                                >
+                                  <Edit3 className="h-3.5 w-3.5" />
+                                  Editar
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={isBusy}
+                                  onClick={() => void handleTogglePlanActive(plan)}
+                                  className="px-3 py-1.5 rounded-lg border border-[var(--glass-border)] bg-[var(--bg-secondary)] text-[11px] font-bold hover:border-[var(--accent)] disabled:opacity-50"
+                                >
+                                  {plan.isActive ? 'Pausar plan' : 'Activar plan'}
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={isBusy || subsCount > 0}
+                                  title={
+                                    subsCount > 0
+                                      ? `No se puede eliminar: tiene ${subsCount} ${
+                                          subsCount === 1
+                                            ? 'suscripción asociada'
+                                            : 'suscripciones asociadas'
+                                        }. Pausalo en su lugar.`
+                                      : 'Eliminar plan definitivamente'
+                                  }
+                                  onClick={() => void handleDeletePlan(plan)}
+                                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-rose-500/30 bg-rose-500/10 text-rose-600 dark:text-rose-400 text-[11px] font-bold hover:bg-rose-500/20 disabled:opacity-40 disabled:cursor-not-allowed"
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                  {deletingPlanId === plan.id ? 'Eliminando...' : 'Eliminar'}
+                                </button>
+                              </div>
+                            </>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
 
               <div className="bg-[var(--bg-secondary)] border border-[var(--glass-border)] rounded-2xl p-5 space-y-4">

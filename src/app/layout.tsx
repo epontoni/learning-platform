@@ -53,21 +53,21 @@ export default async function RootLayout({
         <Providers>
           {activeAnnouncement && <AnnouncementBar announcement={activeAnnouncement} />}
           <header className="sticky top-0 z-40 w-full bg-[var(--glass-bg)] border-b border-[var(--glass-border)] backdrop-blur-md">
-            <div className="max-w-7xl mx-auto px-6 h-16 flex items-center justify-between gap-4">
-              <div className="flex items-center space-x-8 min-w-0">
-                <Link href="/" className="logo text-xl font-extrabold tracking-tight shrink-0">
+            <div className="max-w-7xl mx-auto px-3 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-2 sm:gap-4">
+              <div className="flex items-center space-x-2.5 sm:space-x-6 lg:space-x-8 min-w-0">
+                <Link href="/" className="logo text-lg sm:text-xl font-extrabold tracking-tight shrink-0">
                   Emanuel<span className="text-[var(--accent)]">.P</span>
                 </Link>
                 <HeaderNav user={navUser} />
               </div>
-              <div className="flex items-center space-x-3 shrink-0">
+              <div className="flex items-center space-x-2 sm:space-x-3 shrink-0">
                 <ThemeToggle />
                 <UserMenuClient user={navUser} />
                 <a
                   href="https://link.mercadopago.com.ar/emanuelpontoni"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="relative group inline-flex items-center space-x-2 px-3.5 py-2 bg-gradient-to-r from-[var(--accent)] to-[#009EE3] text-white text-xs font-extrabold rounded-xl border border-[var(--glass-border)] shadow-md hover:shadow-lg transition-all duration-300"
+                  className="relative group inline-flex items-center space-x-2 px-2.5 sm:px-3.5 py-2 bg-gradient-to-r from-[var(--accent)] to-[#009EE3] text-white text-xs font-extrabold rounded-xl border border-[var(--glass-border)] shadow-md hover:shadow-lg transition-all duration-300"
                 >
                   <Heart className="h-3.5 w-3.5 fill-white text-white group-hover:animate-heartbeat shrink-0" />
                   <span className="hidden sm:inline">Apoyar</span>
@@ -79,7 +79,7 @@ export default async function RootLayout({
           <main className="flex-1 flex flex-col">{children}</main>
 
           <footer className="border-t border-[var(--glass-border)] bg-[var(--bg-secondary)]/50 py-8 text-center text-xs text-[var(--text-muted)]">
-            <div className="max-w-7xl mx-auto px-6 flex flex-col sm:flex-row items-center justify-between gap-4">
+            <div className="max-w-7xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-4">
               <p>© {new Date().getFullYear()} Emanuel.P. Plataforma de Aprendizaje Matemático.</p>
               <div className="flex flex-wrap justify-center items-center gap-3">
                 <Link href="/privacidad" className="hover:underline hover:text-[var(--accent)]">
